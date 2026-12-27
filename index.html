@@ -20,6 +20,10 @@
         <button id="btn-dusk" type="button">黄昏</button>
         <button id="btn-night" type="button">夜景真灯</button>
       </div>
+      <div class="control-row compact">
+        <button id="btn-style" class="active-toggle" type="button">渲染：二次元</button>
+        <button id="btn-bloom" class="active-toggle" type="button">泛光：开</button>
+      </div>
 
       <div class="divider"></div>
 
@@ -48,6 +52,13 @@
       <p id="card-body" class="card-body"></p>
       <p id="card-extra" class="card-extra"></p>
     </section>
+
+    <aside id="perf-hud" aria-label="性能监控">
+      <span id="perf-fps">-- FPS</span>
+      <span id="perf-calls">-- Calls</span>
+      <span id="perf-tris">-- Tris</span>
+      <span id="perf-lamps">0/8 Lamps</span>
+    </aside>
 
     <footer id="notice">
       本作品为基于「东方 Project」的免费同人二次创作，未使用任何官方游戏素材。

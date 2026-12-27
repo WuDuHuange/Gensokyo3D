@@ -1,23 +1,39 @@
 import * as THREE from 'three';
 import type { MaterialRegistry } from './palette';
+import { AnimeSkyDome } from './sky';
+
+interface LampAnchor {
+  position: THREE.Vector3;
+  distance: number;
+  color: number;
+}
+
+const MAX_ACTIVE_POINT_LIGHTS = 8;
 
 export class LightingRig {
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
+  readonly skyDome: AnimeSkyDome;
+
   private readonly scene: THREE.Scene;
   private readonly materials: MaterialRegistry;
-  private readonly nightLights: THREE.PointLight[] = [];
+  private readonly anchors: LampAnchor[] = [];
+  private readonly lightPool: THREE.PointLight[] = [];
+  private nightFactor = 0;
 
   constructor(scene: THREE.Scene, materials: MaterialRegistry) {
     this.scene = scene;
     this.materials = materials;
 
+    this.skyDome = new AnimeSkyDome();
+    this.scene.add(this.skyDome.mesh);
+
     this.sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 120;
-    const d = 35;
+    this.sun.shadow.camera.far = 110;
+    const d = 32;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
@@ -25,19 +41,65 @@ export class LightingRig {
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun);
 
-    this.hemi = new THREE.HemisphereLight(0x9ec5ff, 0x3b4a36, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xaad0ff, 0x455847, 0.9);
     this.scene.add(this.hemi);
 
-    this.scene.fog = new THREE.FogExp2(0xc7dcf2, 0.008);
-    this.scene.background = new THREE.Color(0xc7dcf2);
+    this.scene.fog = new THREE.FogExp2(0xc7dcf2, 0.0068);
+
+    // Pre-allocate fixed PointLight pool so large maps never trigger WebGL shader recompiles
+    for (let i = 0; i < MAX_ACTIVE_POINT_LIGHTS; i++) {
+      const pt = new THREE.PointLight(0xffb259, 0, 12, 1.75);
+      pt.visible = false;
+      this.scene.add(pt);
+      this.lightPool.push(pt);
+    }
   }
 
-  registerNightLamp(position: THREE.Vector3, distance = 12, color = 0xffae52): THREE.PointLight {
-    const light = new THREE.PointLight(color, 0, distance, 1.8);
-    light.position.copy(position);
-    this.scene.add(light);
-    this.nightLights.push(light);
-    return light;
+  registerNightLamp(position: THREE.Vector3, distance = 12, color = 0xffb259): void {
+    this.anchors.push({ position: position.clone(), distance, color });
+  }
+
+  getActiveLampCount(): number {
+    if (this.nightFactor <= 0.02) return 0;
+    return Math.min(this.anchors.length, MAX_ACTIVE_POINT_LIGHTS);
+  }
+
+  getTotalAnchorCount(): number {
+    return this.anchors.length;
+  }
+
+  /** Assigns the fixed PointLight pool to the nearest night anchors around focusPoint. */
+  updateLightPool(focusPoint: THREE.Vector3): void {
+    const lampIntensity = this.nightFactor * 14.5;
+    if (lampIntensity <= 0.05 || this.anchors.length === 0) {
+      for (const light of this.lightPool) {
+        light.visible = false;
+        light.intensity = 0;
+      }
+      return;
+    }
+
+    const sorted = this.anchors
+      .map((anchor) => ({
+        anchor,
+        distSq: anchor.position.distanceToSquared(focusPoint),
+      }))
+      .sort((a, b) => a.distSq - b.distSq);
+
+    for (let i = 0; i < this.lightPool.length; i++) {
+      const light = this.lightPool[i];
+      const entry = sorted[i];
+      if (!entry) {
+        light.visible = false;
+        light.intensity = 0;
+        continue;
+      }
+      light.visible = true;
+      light.position.copy(entry.anchor.position);
+      light.distance = entry.anchor.distance;
+      light.color.setHex(entry.anchor.color);
+      light.intensity = lampIntensity;
+    }
   }
 
   setTimeOfDay(hour: number): void {
@@ -46,36 +108,60 @@ export class LightingRig {
     const elevation = Math.sin(sunAngle);
     const azimuth = Math.cos(sunAngle);
 
-    this.sun.position.set(azimuth * 45, Math.max(elevation, -0.2) * 45, 22);
+    const sunDir = new THREE.Vector3(azimuth, Math.max(elevation, -0.15), 0.48).normalize();
+    this.sun.position.copy(sunDir).multiplyScalar(48);
 
     const dayFactor = THREE.MathUtils.smoothstep(elevation, -0.08, 0.25);
-    const duskFactor = Math.max(0, 1 - Math.abs(elevation - 0.06) / 0.22);
-    const nightFactor = 1 - dayFactor;
+    const duskFactor = Math.max(0, 1 - Math.abs(elevation - 0.06) / 0.24);
+    this.nightFactor = 1 - dayFactor;
 
-    const skyDay = new THREE.Color(0x9bc4ec);
-    const skyDusk = new THREE.Color(0xe07b53);
-    const skyNight = new THREE.Color(0x131b2e);
+    // Stylized anime sky palette (warm sunlit zenith, rosy-amber dusk, indigo night)
+    const zenithDay = new THREE.Color(0x3f84e5);
+    const zenithDusk = new THREE.Color(0x52457a);
+    const zenithNight = new THREE.Color(0x0d152a);
 
-    const skyColor = skyNight
+    const horizonDay = new THREE.Color(0xcce7ff);
+    const horizonDusk = new THREE.Color(0xff9266);
+    const horizonNight = new THREE.Color(0x1b294a);
+
+    const zenith = zenithNight
       .clone()
-      .lerp(skyDay, dayFactor)
-      .lerp(skyDusk, duskFactor * 0.65);
+      .lerp(zenithDay, dayFactor)
+      .lerp(zenithDusk, duskFactor * 0.75);
+    const horizon = horizonNight
+      .clone()
+      .lerp(horizonDay, dayFactor)
+      .lerp(horizonDusk, duskFactor * 0.82);
 
-    this.scene.background = skyColor;
+    const sunCol = new THREE.Color(0xfff5df).lerp(new THREE.Color(0xff8a47), duskFactor * 0.8);
+    const moonDir = new THREE.Vector3(-azimuth, Math.max(-elevation, 0.25), -0.45).normalize();
+    const celestialDir = this.nightFactor > 0.6 ? moonDir : sunDir;
+    const celestialColor = this.nightFactor > 0.6 ? new THREE.Color(0xcbdcff) : sunCol;
+
+    this.skyDome.update(zenith, horizon, celestialDir, celestialColor, this.nightFactor);
+
     if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.copy(skyColor);
+      this.scene.fog.color.copy(horizon);
+      this.scene.fog.density = 0.0052 + duskFactor * 0.002 + this.nightFactor * 0.003;
     }
 
-    this.sun.intensity = Math.max(0.05, dayFactor * 2.4);
-    this.sun.color.setHex(0xfff4e0).lerp(new THREE.Color(0xff8c4a), duskFactor * 0.75);
+    this.sun.intensity = Math.max(0.18, dayFactor * 2.25);
+    this.sun.color.copy(this.nightFactor > 0.65 ? new THREE.Color(0x88a8e6) : sunCol);
 
-    this.hemi.intensity = 0.28 + dayFactor * 0.65;
-    this.hemi.color.copy(skyColor);
+    // Cool violet/blue anime shadow fill via HemisphereLight
+    const shadowGroundDay = new THREE.Color(0x506954);
+    const shadowGroundDusk = new THREE.Color(0x584266);
+    const shadowGroundNight = new THREE.Color(0x1b2238);
+    const groundFill = shadowGroundNight
+      .clone()
+      .lerp(shadowGroundDay, dayFactor)
+      .lerp(shadowGroundDusk, duskFactor * 0.7);
 
-    this.materials.setNightGlowFactor(nightFactor);
-    const lampIntensity = nightFactor * 14;
-    for (const lamp of this.nightLights) {
-      lamp.intensity = lampIntensity;
-    }
+    this.hemi.intensity = 0.42 + dayFactor * 0.62;
+    this.hemi.color.copy(horizon);
+    this.hemi.groundColor.copy(groundFill);
+
+    this.materials.setNightGlowFactor(this.nightFactor);
+    this.materials.setRimLight(celestialColor, 0.35 + dayFactor * 0.65 + duskFactor * 0.4);
   }
 }

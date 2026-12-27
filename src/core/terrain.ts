@@ -29,7 +29,10 @@ export function getShrineHeight(x: number, z: number): number {
   return (hills + backMountain + frontValleyDrop) * mask;
 }
 
-export function createShrineTerrain(): THREE.Mesh {
+export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
+  mesh: THREE.Mesh;
+  setStyle: (style: 'anime' | 'pbr') => void;
+} {
   const size = 150;
   const segments = 64;
   const indexedGeo = new THREE.PlaneGeometry(size, size, segments, segments);
@@ -49,10 +52,10 @@ export function createShrineTerrain(): THREE.Mesh {
 
   const p = geo.attributes.position;
   const colors = new Float32Array(p.count * 3);
-  const cGrass = new THREE.Color(0x4b6a41);
-  const cMoss = new THREE.Color(0x3b5835);
-  const cHill = new THREE.Color(0x5c7347);
-  const cValley = new THREE.Color(0x3f5d3c);
+  const cGrass = new THREE.Color(0x537a46);
+  const cMoss = new THREE.Color(0x3f6338);
+  const cHill = new THREE.Color(0x64804c);
+  const cValley = new THREE.Color(0x41643f);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < p.count; i += 3) {
@@ -78,14 +81,24 @@ export function createShrineTerrain(): THREE.Mesh {
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  const mat = new THREE.MeshStandardMaterial({
+  const toonMat = new THREE.MeshToonMaterial({
+    vertexColors: true,
+    gradientMap: gradientMap ?? null,
+  });
+  const pbrMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.94,
     metalness: 0.0,
     flatShading: true,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geo, toonMat);
   mesh.receiveShadow = true;
-  return mesh;
+
+  return {
+    mesh,
+    setStyle: (style) => {
+      mesh.material = style === 'anime' ? toonMat : pbrMat;
+    },
+  };
 }
