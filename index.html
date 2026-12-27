@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>幻想乡 3D · Gensokyo 3D</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <aside id="hud">
+      <h1>幻想乡 3D <span class="badge">v0.2 Reboot</span></h1>
+      <div class="control-row">
+        <label for="time-slider">时刻 <span id="time-label">16:30</span></label>
+        <input id="time-slider" type="range" min="0" max="24" step="0.1" value="16.5" />
+      </div>
+      <div class="control-row compact">
+        <button id="btn-day" type="button">白昼</button>
+        <button id="btn-dusk" type="button">黄昏</button>
+        <button id="btn-night" type="button">夜景真灯</button>
+      </div>
+      <p class="hint">拖拽环绕 · 滚轮缩放 · WASD 移动视角</p>
+    </aside>
+
+    <footer id="notice">
+      本作品为基于「东方 Project」的免费同人二次创作，未使用任何官方游戏素材。
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
