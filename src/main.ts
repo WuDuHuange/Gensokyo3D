@@ -182,6 +182,9 @@ document.getElementById('btn-notice')?.addEventListener('click', () => {
   if (!shrineCopy || shrineCopy.noticeBoard.length === 0) return;
   const item = shrineCopy.noticeBoard[noticeCursor % shrineCopy.noticeBoard.length];
   noticeCursor++;
+  // Smoothly fly camera to face the wooden notice board at [-4.9, 0, 9.2]
+  flyTargetPos = new THREE.Vector3(-2.6, 1.9, 11.9);
+  flyTargetLook = new THREE.Vector3(-4.9, 1.35, 9.2);
   showCard(
     `境内告示 ${((noticeCursor - 1) % shrineCopy.noticeBoard.length) + 1}/${shrineCopy.noticeBoard.length}`,
     item.title,
@@ -226,6 +229,14 @@ async function loadHakureiShrine(): Promise<void> {
     mount('./assets/models/shrine_bench.glb', [9.0, 0, 4.2], -Math.PI / 2),
     mount('./assets/models/shrine_bench.glb', [-8.6, 0, 7.8], Math.PI / 2),
     mount('./assets/models/sake_barrels.glb', [-8.3, 0, 0.8], Math.PI / 2),
+    // Batch-2 props completing all 8 Route-A shrine props (incl. LIGHT_CHOZUYA)
+    mount('./assets/models/chozuya.glb', [-5.9, 0, 12.4], Math.PI / 2),
+    mount('./assets/models/notice_board.glb', [-4.9, 0, 9.2], 0.35),
+    mount('./assets/models/broom_leaves.glb', [7.4, 0, 10.6], -0.5),
+    mount('./assets/models/wooden_fence.glb', [2.55, 0, 9.4], -Math.PI / 2),
+    mount('./assets/models/wooden_fence.glb', [2.55, 0, 11.4], -Math.PI / 2),
+    mount('./assets/models/wooden_fence.glb', [-2.55, 0, 9.4], Math.PI / 2),
+    mount('./assets/models/wooden_fence.glb', [-2.55, 0, 11.4], Math.PI / 2),
   ]);
 
   // Populate Sakura grove behind and flanking the shrine, grounded onto terrain
