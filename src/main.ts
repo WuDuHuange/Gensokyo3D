@@ -18,25 +18,26 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
-  50,
+  48,
   window.innerWidth / window.innerHeight,
   0.1,
   300,
 );
-camera.position.set(8, 5, 10);
+camera.position.set(14, 7.5, 22);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.target.set(0, 1.2, 0);
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.target.set(0, 2.8, 3.0);
 
 const materials = new MaterialRegistry();
 const lighting = new LightingRig(scene, materials);
 const assetLoader = new AssetLoader(materials);
 
-// Calibration stage floor (zero-texture lowpoly ground)
-const groundGeo = new THREE.PlaneGeometry(80, 80);
+// Precinct grass ground & flagstone approach path
+const groundGeo = new THREE.PlaneGeometry(120, 120);
 const groundMat = new THREE.MeshStandardMaterial({
-  color: 0x4c6844,
+  color: 0x4b6842,
   roughness: 0.95,
 });
 const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -44,23 +45,16 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(40, 40, 0x354730, 0x354730);
-grid.position.y = 0.01;
-scene.add(grid);
-
-// Load smoke-test Blender prop if exported
-assetLoader
-  .loadGLB('./assets/models/stone_lantern_sample.glb')
-  .then(({ root, lightAnchors }) => {
-    scene.add(root);
-    for (const pos of lightAnchors) {
-      lighting.registerNightLamp(pos);
-    }
-    lighting.setTimeOfDay(Number(timeSlider.value));
-  })
-  .catch(() => {
-    // Expected before first Blender export
-  });
+const flagstoneMat = materials.get('MAT_STONE_LIGHT')!;
+for (let i = 0; i < 16; i++) {
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.08, 1.05),
+    flagstoneMat,
+  );
+  slab.position.set(0, 0.04, 5.2 + i * 1.18);
+  slab.receiveShadow = true;
+  scene.add(slab);
+}
 
 // HUD bindings
 const timeSlider = document.getElementById('time-slider') as HTMLInputElement;
@@ -75,12 +69,48 @@ function updateTime(hour: number): void {
 }
 
 timeSlider.addEventListener('input', () => updateTime(Number(timeSlider.value)));
-document.getElementById('btn-day')?.addEventListener('click', () => updateTime(12.0));
+document.getElementById('btn-day')?.addEventListener('click', () => updateTime(11.5));
 document.getElementById('btn-dusk')?.addEventListener('click', () => updateTime(17.6));
 document.getElementById('btn-night')?.addEventListener('click', () => updateTime(21.5));
-updateTime(16.5);
+updateTime(16.8);
 
-// Simple WASD camera panning
+async function loadHakureiShrine(): Promise<void> {
+  const mount = async (
+    url: string,
+    pos: [number, number, number],
+    rotY = 0,
+  ): Promise<void> => {
+    const { root, lightAnchors } = await assetLoader.loadGLB(url);
+    root.position.set(pos[0], pos[1], pos[2]);
+    root.rotation.y = rotY;
+    root.updateMatrixWorld(true);
+    scene.add(root);
+
+    const worldPos = new THREE.Vector3();
+    for (const localAnchor of lightAnchors) {
+      worldPos.copy(localAnchor).applyMatrix4(root.matrixWorld);
+      lighting.registerNightLamp(worldPos.clone());
+    }
+  };
+
+  await Promise.all([
+    // Main Irimoya Shrine Hall at origin (facing +Z in Three.js)
+    mount('./assets/models/hakurei_shrine_hall.glb', [0, 0, 0]),
+    // Grand Vermilion Myojin Torii along the approach
+    mount('./assets/models/hakurei_torii.glb', [0, 0, 14.0]),
+    // Four stone lanterns lining the approach with automatic night lamps
+    mount('./assets/models/stone_lantern_sample.glb', [-3.4, 0, 7.2]),
+    mount('./assets/models/stone_lantern_sample.glb', [3.4, 0, 7.2]),
+    mount('./assets/models/stone_lantern_sample.glb', [-3.4, 0, 11.4]),
+    mount('./assets/models/stone_lantern_sample.glb', [3.4, 0, 11.4]),
+  ]);
+
+  lighting.setTimeOfDay(Number(timeSlider.value));
+}
+
+void loadHakureiShrine();
+
+// WASD camera movement
 const keys = new Set<string>();
 window.addEventListener('keydown', (e) => keys.add(e.key.toLowerCase()));
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -105,7 +135,7 @@ function animate(): void {
     if (keys.has('d')) move.add(right);
     if (keys.has('a')) move.sub(right);
     if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(8 * dt);
+      move.normalize().multiplyScalar(10 * dt);
       camera.position.add(move);
       controls.target.add(move);
     }
