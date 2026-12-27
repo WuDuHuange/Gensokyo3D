@@ -14,11 +14,17 @@ export interface CheckinEntry {
   nightNote: string;
 }
 
+export interface NoticeEntry {
+  title: string;
+  body: string;
+}
+
 export interface ShrineCopyData {
   regionId: string;
   regionName: string;
   omikuji: OmikujiEntry[];
   checkins: CheckinEntry[];
+  noticeBoard: NoticeEntry[];
 }
 
 export interface CameraPreset {
@@ -132,6 +138,12 @@ const DEFAULT_COPY: ShrineCopyData = {
       nightNote: '月色洒在夜樱枝头，远处山谷隐约可见幻想乡的灯火。',
     },
   ],
+  noticeBoard: [
+    {
+      title: '境内参拜须知',
+      body: '本神社无固定神职人员坐班，参拜请自便，赛钱箱谢绝赊账。',
+    },
+  ],
 };
 
 export async function loadShrineCopy(): Promise<ShrineCopyData> {
@@ -144,6 +156,7 @@ export async function loadShrineCopy(): Promise<ShrineCopyData> {
       regionName: parsed.regionName ?? DEFAULT_COPY.regionName,
       omikuji: parsed.omikuji?.length ? parsed.omikuji : DEFAULT_COPY.omikuji,
       checkins: parsed.checkins?.length ? parsed.checkins : DEFAULT_COPY.checkins,
+      noticeBoard: parsed.noticeBoard?.length ? parsed.noticeBoard : DEFAULT_COPY.noticeBoard,
     };
   } catch {
     return DEFAULT_COPY;

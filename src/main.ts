@@ -171,7 +171,23 @@ document.getElementById('btn-omikuji')?.addEventListener('click', () => {
     pick.title,
     `「${pick.poem}」`,
     pick.advice,
-    '🪙 叮当——赛钱落入了博丽神社的木箱中',
+    omikujiCursor >= 2
+      ? '🪙 赛钱落箱——别忘了去西侧绘马架看看哦'
+      : '🪙 叮当——赛钱落入了博丽神社的木箱中',
+  );
+});
+
+let noticeCursor = 0;
+document.getElementById('btn-notice')?.addEventListener('click', () => {
+  if (!shrineCopy || shrineCopy.noticeBoard.length === 0) return;
+  const item = shrineCopy.noticeBoard[noticeCursor % shrineCopy.noticeBoard.length];
+  noticeCursor++;
+  showCard(
+    `境内告示 ${((noticeCursor - 1) % shrineCopy.noticeBoard.length) + 1}/${shrineCopy.noticeBoard.length}`,
+    item.title,
+    '博丽神社境内木牌',
+    item.body,
+    '再次点击「📜 告示」可翻看下一张手写告示',
   );
 });
 
@@ -196,7 +212,7 @@ async function loadHakureiShrine(): Promise<void> {
     }
   };
 
-  // Load main shrine structures and approach lanterns
+  // Load main shrine structures, approach lanterns, and Batch-1 precinct props (per Yan's spec)
   await Promise.all([
     mount('./assets/models/hakurei_shrine_hall.glb', [0, 0, 0]),
     mount('./assets/models/hakurei_torii.glb', [0, 0, 14.0]),
@@ -204,6 +220,12 @@ async function loadHakureiShrine(): Promise<void> {
     mount('./assets/models/stone_lantern_sample.glb', [3.4, 0, 7.2]),
     mount('./assets/models/stone_lantern_sample.glb', [-3.4, 0, 11.4]),
     mount('./assets/models/stone_lantern_sample.glb', [3.4, 0, 11.4]),
+    // Batch-1 props crafted by Que per SHRINE_PROPS_SPEC_01.md
+    mount('./assets/models/ema_rack.glb', [-8.4, 0, 4.4], 0),
+    mount('./assets/models/omikuji_stand.glb', [5.5, 0, 6.1], -0.22),
+    mount('./assets/models/shrine_bench.glb', [9.0, 0, 4.2], -Math.PI / 2),
+    mount('./assets/models/shrine_bench.glb', [-8.6, 0, 7.8], Math.PI / 2),
+    mount('./assets/models/sake_barrels.glb', [-8.3, 0, 0.8], Math.PI / 2),
   ]);
 
   // Populate Sakura grove behind and flanking the shrine, grounded onto terrain
