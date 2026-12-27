@@ -154,19 +154,21 @@ def build_shimenawa(
     bm.faces.new(rings[-1])
     create_mesh_object("Shimenawa", bm, mat_rope)
 
-    # 5 folded paper shide hanging along the rope
+    # 5 folded paper shide firmly connected to the rope with overlapping zigzag folds
     for k, tx in enumerate([-0.62, -0.32, 0.0, 0.32, 0.62]):
         x = tx * half_span
-        z_top = z_attach - sag * (1.0 - tx * tx) - 0.09
+        z_top = z_attach - sag * (1.0 - tx * tx) - 0.04
+        # Tie tab anchoring shide directly into shimenawa rope
+        add_box(f"ShideTie_{k}", (x, -0.02, z_top + 0.02), (0.045, 0.03, 0.09), mat_paper)
         for seg_idx in range(4):
-            dx = (0.04 if seg_idx % 2 == 0 else -0.04)
-            dz = -0.095 * seg_idx - 0.05
+            dx = (0.028 if seg_idx % 2 == 0 else -0.028)
+            dz = -0.075 * seg_idx - 0.055
             add_box(
                 f"Shide_{k}_{seg_idx}",
-                (x + dx, -0.03, z_top + dz),
-                (0.085, 0.012, 0.11),
+                (x + dx, -0.025, z_top + dz),
+                (0.09, 0.014, 0.115),
                 mat_paper,
-                rotation=(0.0, 0.32 if seg_idx % 2 == 0 else -0.32, 0.0),
+                rotation=(0.0, 0.34 if seg_idx % 2 == 0 else -0.34, 0.0),
             )
 
 

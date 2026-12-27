@@ -283,26 +283,34 @@ def build_kohai_canopy(front_y: float, z_eave: float) -> None:
         bm.faces.new((bot_g[nx][iy], bot_g[nx][iy + 1], top_g[nx][iy + 1], top_g[nx][iy]))
     create_mesh_object("KohaiRoof", bm, "MAT_ROOF_TILE_DARK")
 
-    # Two front portico pillars resting on stone plinths
+    # Two front portico pillars resting on stone plinths (seamlessly supporting Kohai roof)
     pillar_y = canopy_y1 + 0.45
+    # Compute exact roof underside height at pillar_y so bracket seats tightly into the roof
+    s_pillar = (pillar_y - canopy_y0) / (canopy_y1 - canopy_y0)
+    z_roof_at_pillar_bot = (z_top - (z_top - z_front) * (s_pillar ** 0.78)) - 0.16
     for idx, sign in enumerate((-1.0, 1.0)):
         px = sign * 1.85
-        add_box(f"KohaiStoneBase_{idx}", (px, pillar_y, 0.14), (0.48, 0.48, 0.28), "MAT_STONE_DARK")
-        add_box(f"KohaiPillar_{idx}", (px, pillar_y, 2.02), (0.28, 0.28, 3.55), "MAT_WOOD_DARK")
-        # Decorative beam bracket (Masugumi)
-        add_box(f"KohaiBracket_{idx}", (px, pillar_y, 3.72), (0.44, 0.44, 0.24), "MAT_WOOD_WARM")
+        add_box(f"KohaiStoneBase_{idx}", (px, pillar_y, 0.14), (0.50, 0.50, 0.28), "MAT_STONE_DARK")
+        pillar_h = z_roof_at_pillar_bot - 0.26
+        add_box(f"KohaiPillar_{idx}", (px, pillar_y, 0.26 + pillar_h * 0.5), (0.28, 0.28, pillar_h), "MAT_WOOD_DARK")
+        # Decorative beam bracket (Masugumi) firmly embedded into roof underside
+        add_box(f"KohaiBracket_{idx}", (px, pillar_y, z_roof_at_pillar_bot - 0.04), (0.46, 0.46, 0.28), "MAT_WOOD_WARM")
+        # Horizontal tie beam connecting front Kohai pillar back into the main hall wall
+        tie_len = abs(front_y - pillar_y) + 0.70
+        add_box(f"KohaiTieBeam_{idx}", (px, (front_y + pillar_y) * 0.5 + 0.25, z_roof_at_pillar_bot - 0.22), (0.20, tie_len, 0.24), "MAT_WOOD_DARK")
 
     # Cross tie beam (Koryo)
-    add_box("KohaiKoryo", (0.0, pillar_y, 3.56), (4.10, 0.26, 0.34), "MAT_WOOD_WARM")
+    koryo_z = z_roof_at_pillar_bot - 0.26
+    add_box("KohaiKoryo", (0.0, pillar_y, koryo_z), (4.15, 0.26, 0.34), "MAT_WOOD_WARM")
 
-    # Sacred Shimenawa + Brass Bell (Suzu) + Red/White Pull Rope
+    # Sacred Shimenawa + Brass Bell (Suzu) + Red/White Pull Rope firmly anchored to Koryo
     bm_rope = bmesh.new()
     segs = 20
     rings = []
     for i in range(segs + 1):
         t = (i / segs) * 2.0 - 1.0
-        x = t * 1.72
-        z = 3.30 - 0.26 * (1.0 - t * t)
+        x = t * 1.78
+        z = (koryo_z - 0.16) - 0.24 * (1.0 - t * t)
         r = 0.04 + 0.065 * math.cos(t * math.pi * 0.5)
         ring = []
         for j in range(8):
@@ -317,29 +325,32 @@ def build_kohai_canopy(front_y: float, z_eave: float) -> None:
     bm_rope.faces.new(rings[-1])
     create_mesh_object("KohaiShimenawa", bm_rope, "MAT_ROPE_STRAW")
 
-    # Large brass bell (Suzu)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.22, location=(0.0, pillar_y + 0.15, 3.12))
+    # Iron hanging rod + large brass bell (Suzu) anchored directly into Koryo beam
+    bell_z = koryo_z - 0.38
+    add_cylinder("BellHangerRod", (0.0, pillar_y + 0.12, koryo_z - 0.16), 0.025, 0.025, 0.28, 8, "MAT_METAL_IRON")
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.22, location=(0.0, pillar_y + 0.12, bell_z))
     bell = bpy.context.active_object
     bell.name = "ShrineBell"
     tpl.assign_material(bell, "MAT_METAL_BRASS")
 
-    # Braided pull rope (Suzuo) cleanly terminating above Saisenbako with brass tassel
+    # Braided pull rope (Suzuo) directly connected to bell bottom
     for k in range(6):
-        z_seg = 2.86 - k * 0.14
+        z_seg = (bell_z - 0.22) - k * 0.14
         mat = "MAT_CLOTH_RED" if k % 2 == 0 else "MAT_CLOTH_WHITE"
-        add_cylinder(f"BellRope_{k}", (0.0, pillar_y + 0.15, z_seg), 0.055, 0.055, 0.15, 8, mat)
-    add_cylinder("BellRopeTassel", (0.0, pillar_y + 0.15, 1.98), 0.08, 0.03, 0.16, 8, "MAT_CLOTH_RED")
+        add_cylinder(f"BellRope_{k}", (0.0, pillar_y + 0.12, z_seg), 0.055, 0.055, 0.16, 8, mat)
+    add_cylinder("BellRopeTassel", (0.0, pillar_y + 0.12, (bell_z - 0.22) - 6 * 0.14), 0.08, 0.03, 0.16, 8, "MAT_CLOTH_RED")
 
-    # Two hanging porch paper lanterns (Tsuridoro) with night light anchors
+    # Two hanging porch paper lanterns (Tsuridoro) suspended firmly from Koryo beam
     for idx, sign in enumerate((-1.0, 1.0)):
         lx = sign * 1.42
-        ly = pillar_y + 0.12
-        lz = 2.95
-        add_cylinder(f"LanternChain_{idx}", (lx, ly, lz + 0.36), 0.015, 0.015, 0.36, 6, "MAT_METAL_IRON")
+        ly = pillar_y + 0.10
+        lz = koryo_z - 0.62
+        chain_len = (koryo_z - 0.05) - (lz + 0.16)
+        add_cylinder(f"LanternChain_{idx}", (lx, ly, lz + 0.16 + chain_len * 0.5), 0.018, 0.018, chain_len + 0.08, 6, "MAT_METAL_IRON")
         add_cylinder(f"LanternCapTop_{idx}", (lx, ly, lz + 0.17), 0.22, 0.10, 0.10, 8, "MAT_METAL_IRON")
-        add_cylinder(f"LanternPaper_{idx}", (lx, ly, lz - 0.03), 0.16, 0.16, 0.32, 8, "MAT_LANTERN_PAPER")
-        add_cylinder(f"LanternCapBot_{idx}", (lx, ly, lz - 0.21), 0.14, 0.18, 0.06, 8, "MAT_METAL_IRON")
-        tpl.add_light_anchor(f"LIGHT_PORCH_{idx}", (lx, ly, lz - 0.03))
+        add_cylinder(f"LanternPaper_{idx}", (lx, ly, lz - 0.02), 0.16, 0.16, 0.34, 8, "MAT_LANTERN_PAPER")
+        add_cylinder(f"LanternCapBot_{idx}", (lx, ly, lz - 0.20), 0.14, 0.18, 0.07, 8, "MAT_METAL_IRON")
+        tpl.add_light_anchor(f"LIGHT_PORCH_{idx}", (lx, ly, lz - 0.02))
 
 
 def build_saisenbako(y_pos: float, z_floor: float) -> None:
@@ -391,22 +402,24 @@ def build() -> None:
             add_box(f"SideRailPost_{idx}_{py}", (sx, py, z_floor + 0.32), (0.12, 0.12, 0.64), "MAT_VERMILION")
             add_cylinder(f"Giboshi_S_{idx}_{py}", (sx, py, z_floor + 0.70), 0.075, 0.03, 0.14, 10, "MAT_METAL_BRASS")
 
-    # 4. Wide wooden front stairs (Kizahashi) + side cheek railings
+    # 4. Wide wooden front stairs (Kizahashi) grounded flush on z=0 + solid cheek walls
     num_steps = 5
+    step_h = z_floor / num_steps
     for i in range(num_steps):
-        step_z = (i + 0.5) * (z_floor / num_steps)
+        # Solid step block all the way down to z=0 so no gap appears underneath from side views
+        h_total = (i + 1) * step_h
         step_y = -4.95 + i * 0.34
-        add_box(f"FrontStep_{i}", (0.0, step_y, step_z), (2.75, 0.36, z_floor / num_steps), "MAT_WOOD_AGED")
+        add_box(f"FrontStep_{i}", (0.0, step_y, h_total * 0.5), (2.75, 0.38, h_total), "MAT_WOOD_AGED")
     for idx, sign in enumerate((-1.0, 1.0)):
         add_box(
             f"StairCheek_{idx}",
-            (sign * 1.45, -4.25, z_floor * 0.55),
-            (0.14, 1.95, 0.26),
+            (sign * 1.45, -4.22, z_floor * 0.62),
+            (0.14, 2.05, 0.28),
             "MAT_VERMILION",
             rotation=(0.48, 0.0, 0.0),
         )
-        add_box(f"StairNewel_{idx}", (sign * 1.45, -5.12, 0.42), (0.16, 0.16, 0.84), "MAT_VERMILION")
-        add_cylinder(f"StairGiboshi_{idx}", (sign * 1.45, -5.12, 0.90), 0.08, 0.03, 0.15, 10, "MAT_METAL_BRASS")
+        add_box(f"StairNewel_{idx}", (sign * 1.45, -5.12, 0.45), (0.16, 0.16, 0.90), "MAT_VERMILION")
+        add_cylinder(f"StairGiboshi_{idx}", (sign * 1.45, -5.12, 0.95), 0.08, 0.03, 0.15, 10, "MAT_METAL_BRASS")
 
     # 5. Main Hall structural walls, dark timber columns, shoji doors & lattice windows
     hall_w = 8.4
@@ -450,8 +463,9 @@ def build() -> None:
         for k in range(-4, 5):
             add_box(f"SideWindowBar_{int(sign)}_{k}", (wx + sign * 0.03, hall_y + k * 0.22, z_floor + 1.65), (0.04, 0.04, 1.12), "MAT_WOOD_WARM")
 
-    # 6. Iconic Irimoya-zukuri curved roof
-    z_eave = z_floor + wall_h + 0.15
+    # 6. Under-eave collar beam sealing walls into the roof + Iconic Irimoya-zukuri curved roof
+    z_eave = z_floor + wall_h + 0.10
+    add_box("UnderEaveCollar", (0.0, hall_y, z_floor + wall_h + 0.18), (hall_w + 0.55, hall_d + 0.55, 0.46), "MAT_WOOD_DARK")
     build_irimoya_roof(
         ridge_half_x=4.15,
         eave_half_x=6.85,
