@@ -236,18 +236,6 @@ document.getElementById('btn-notice')?.addEventListener('click', () => {
   );
 });
 
-// Surrounding landmark viewpoint shortcuts
-const bindViewpoint = (id: string, pos: [number, number, number], look: [number, number, number]) => {
-  document.getElementById(id)?.addEventListener('click', () => {
-    flyTargetPos = new THREE.Vector3(...pos);
-    flyTargetLook = new THREE.Vector3(...look);
-  });
-};
-bindViewpoint('btn-view-stairs', [10.5, -8.5, 84.0], [0, -2.5, 36.0]);
-bindViewpoint('btn-view-pond', [-27.5, 3.8, 10.5], [-19.5, -0.3, 2.5]);
-bindViewpoint('btn-view-overlook', [22.0, 9.2, -19.5], [0, 1.5, 10.0]);
-bindViewpoint('btn-view-storehouse', [-17.5, 3.2, -1.0], [-10.5, 1.8, -6.2]);
-
 async function mountBatched(url: string, placements: InstanceTransform[]): Promise<void> {
   const asset = await assetLoader.loadGLB(url);
   const { group, worldLightAnchors } = buildInstancedPropGroup(asset, placements);
@@ -407,6 +395,27 @@ async function loadHakureiShrine(): Promise<void> {
       { x: 2.55, y: 0, z: 11.4, rotY: -Math.PI / 2 },
       { x: -2.55, y: 0, z: 9.4, rotY: Math.PI / 2 },
       { x: -2.55, y: 0, z: 11.4, rotY: Math.PI / 2 },
+    ]),
+    // Batch-3 surrounding props crafted by Que per SHRINE_SURROUNDINGS_SPEC_02.md §7
+    mountBatched('./assets/models/jizo_statue.glb', [
+      { x: 3.05, y: getShrineHeight(3.05, 46.4), z: 46.4, rotY: -1.45 },
+    ]),
+    mountBatched('./assets/models/waypost_sign.glb', [
+      { x: -4.7, y: getShrineHeight(-4.7, 78.6), z: 78.6, rotY: 1.22 },
+    ]),
+    mountBatched('./assets/models/stone_stele.glb', [
+      { x: 4.6, y: getShrineHeight(4.6, 78.2), z: 78.2, rotY: -0.2 },
+    ]),
+    mountBatched('./assets/models/pond_bridge.glb', [
+      { x: -14.0, y: -1.45, z: 4.3, rotY: 0 },
+    ]),
+    mountBatched('./assets/models/stone_table_set.glb', [
+      { x: 16.5, y: getShrineHeight(16.5, -15.5), z: -15.5, rotY: 0 },
+    ]),
+    mountBatched('./assets/models/overlook_rail.glb', [
+      { x: 16.62, y: getShrineHeight(16.62, -11.15), z: -11.15, rotY: 3.1694 },
+      { x: 12.16, y: getShrineHeight(12.16, -15.23), z: -15.23, rotY: 1.6329 },
+      { x: 12.5, y: getShrineHeight(12.5, -17.2), z: -17.2, rotY: 1.1689 },
     ]),
     mountBatched('./assets/models/hakurei_sakura_tree.glb', sakuraPlacements),
     mountBatched('./assets/models/hakurei_cedar_tree.glb', cedarPlacements),
