@@ -5,10 +5,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { AssetLoader } from './core/assets';
+import { createShrineSurroundings } from './core/environment';
 import { buildInstancedPropGroup, type InstanceTransform } from './core/instancing';
 import { LightingRig } from './core/lighting';
 import { MaterialRegistry, type RenderStyle } from './core/palette';
-import { createShrineTerrain, getShrineHeight } from './core/terrain';
+import { createShrineTerrain, getApproachStairProfileY, getShrineHeight } from './core/terrain';
 import {
   loadShrineCopy,
   SHRINE_CAMERA_PRESETS,
@@ -32,7 +33,7 @@ const camera = new THREE.PerspectiveCamera(
   48,
   window.innerWidth / window.innerHeight,
   0.1,
-  360,
+  480,
 );
 camera.position.set(14.5, 7.5, 23.0);
 
@@ -58,9 +59,12 @@ const materials = new MaterialRegistry();
 const lighting = new LightingRig(scene, materials);
 const assetLoader = new AssetLoader(materials);
 
-// 1. Continuous flattened highland terrain (supports Anime Toon & PBR switching)
+// 1. Continuous multi-zone highland terrain & surrounding environment
 const terrain = createShrineTerrain(materials.getGradientMap());
 scene.add(terrain.mesh);
+
+const surroundings = createShrineSurroundings(materials);
+scene.add(surroundings.group);
 
 // 2. Flagstone approach slabs batched into a single InstancedMesh (1 draw call)
 const flagstoneGeo = new THREE.BoxGeometry(3.2, 0.1, 1.05);
@@ -232,6 +236,18 @@ document.getElementById('btn-notice')?.addEventListener('click', () => {
   );
 });
 
+// Surrounding landmark viewpoint shortcuts
+const bindViewpoint = (id: string, pos: [number, number, number], look: [number, number, number]) => {
+  document.getElementById(id)?.addEventListener('click', () => {
+    flyTargetPos = new THREE.Vector3(...pos);
+    flyTargetLook = new THREE.Vector3(...look);
+  });
+};
+bindViewpoint('btn-view-stairs', [10.5, -8.5, 84.0], [0, -2.5, 36.0]);
+bindViewpoint('btn-view-pond', [-27.5, 3.8, 10.5], [-19.5, -0.3, 2.5]);
+bindViewpoint('btn-view-overlook', [22.0, 9.2, -19.5], [0, 1.5, 10.0]);
+bindViewpoint('btn-view-storehouse', [-17.5, 3.2, -1.0], [-10.5, 1.8, -6.2]);
+
 async function mountBatched(url: string, placements: InstanceTransform[]): Promise<void> {
   const asset = await assetLoader.loadGLB(url);
   const { group, worldLightAnchors } = buildInstancedPropGroup(asset, placements);
@@ -254,6 +270,10 @@ async function loadHakureiShrine(): Promise<void> {
     [14.2, -8.5, 5.1, 1.12],
     [-8.5, 10.5, 1.5, 0.95],
     [8.8, 10.8, 4.4, 0.98],
+    // Additional Sakura crowning the Northeast Overlook terrace & pond bank
+    [18.5, -18.5, 0.8, 1.32],
+    [13.2, -16.8, 2.7, 1.18],
+    [-24.2, -1.5, 3.5, 1.15],
   ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.08, z, rotY, scale }));
 
   const cedarPlacements: InstanceTransform[] = [
@@ -261,7 +281,7 @@ async function loadHakureiShrine(): Promise<void> {
     [10.5, 17.5, 2.1, 1.2],
     [-16.0, 11.0, 1.1, 1.25],
     [16.2, 11.5, 3.8, 1.18],
-    [-19.5, 2.0, 0.7, 1.3],
+    [-25.5, 2.0, 0.7, 1.3],
     [19.5, 1.5, 4.5, 1.28],
     [-18.0, -14.0, 2.6, 1.35],
     [18.5, -14.5, 5.2, 1.32],
@@ -271,18 +291,107 @@ async function loadHakureiShrine(): Promise<void> {
     [22.5, -6.0, 2.9, 1.22],
     [-13.5, 23.0, 1.4, 1.1],
     [13.8, 22.8, 4.1, 1.12],
+    // Cedar tunnel flanking the 60m mountain staircase all the way down to the stone torii
+    [-6.2, 28.0, 0.6, 1.25],
+    [6.4, 28.5, 2.2, 1.28],
+    [-6.8, 36.0, 1.4, 1.32],
+    [6.6, 36.5, 4.0, 1.30],
+    [-7.0, 45.0, 3.1, 1.35],
+    [7.2, 45.5, 0.9, 1.34],
+    [-6.8, 54.0, 2.5, 1.38],
+    [6.9, 54.5, 5.1, 1.36],
+    [-7.2, 64.0, 1.1, 1.40],
+    [7.4, 64.5, 3.7, 1.38],
+    [-8.5, 73.5, 4.6, 1.30],
+    [8.8, 74.0, 0.4, 1.32],
+    [-13.5, 48.0, 2.0, 1.45],
+    [14.0, 50.0, 4.3, 1.42],
+    [-14.5, 66.0, 0.8, 1.48],
+    [14.8, 68.0, 3.0, 1.45],
+    // Back mountain & pond perimeter framing cedars
+    [-27.5, 6.5, 1.7, 1.35],
+    [-26.0, -4.5, 3.9, 1.38],
+    [25.5, -12.0, 2.4, 1.42],
+    [-4.0, -24.5, 1.2, 1.50],
+    [5.0, -25.5, 4.7, 1.48],
+  ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.14, z, rotY, scale }));
+
+  // Mossy boulders around pond shoreline, cliff bases, overlook, and staircase
+  const rockPlacements: InstanceTransform[] = [
+    [-14.8, 1.8, 0.4, 1.1],
+    [-16.2, 6.8, 1.9, 0.95],
+    [-23.8, 5.2, 3.2, 1.35],
+    [-24.5, -0.5, 0.8, 1.25],
+    [-19.2, -3.2, 2.5, 1.45],
+    [-15.5, -2.0, 4.1, 0.85],
+    [-21.8, 7.6, 5.0, 1.1],
+    [-5.2, 23.2, 1.1, 1.2],
+    [5.5, 23.4, 2.8, 1.15],
+    [-4.8, 39.5, 0.6, 0.9],
+    [4.9, 41.2, 3.9, 1.0],
+    [-5.0, 59.5, 2.2, 1.1],
+    [5.1, 61.0, 4.7, 0.95],
+    [-6.5, 76.0, 1.5, 1.3],
+    [6.8, 75.8, 3.3, 1.25],
+    [12.5, -12.5, 0.9, 1.2],
+    [19.5, -12.0, 2.7, 1.4],
+    [14.0, -20.0, 4.5, 1.5],
+    [-13.5, -11.5, 1.8, 1.35],
+    [2.5, -16.5, 3.6, 1.4],
   ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.12, z, rotY, scale }));
+
+  // Instanced ground bushes tucking tree bases, stair edges, and pond banks
+  const bushPlacements: InstanceTransform[] = [
+    [-11.8, 16.2, 0.3, 1.1],
+    [11.8, 16.0, 2.1, 1.15],
+    [-14.5, 7.5, 1.2, 1.2],
+    [-15.2, -1.2, 3.5, 1.05],
+    [-23.2, 2.8, 4.4, 1.25],
+    [-18.8, 8.2, 0.9, 1.1],
+    [-12.2, -4.5, 2.6, 1.0],
+    [-9.2, -8.5, 4.1, 1.15],
+    [11.5, -6.5, 1.7, 1.2],
+    [14.2, -11.5, 3.0, 1.1],
+    [18.8, -14.0, 0.5, 1.25],
+    [-4.2, 26.5, 1.9, 1.0],
+    [4.2, 27.0, 4.2, 1.05],
+    [-4.4, 34.5, 0.8, 1.1],
+    [4.5, 35.0, 2.9, 1.0],
+    [-4.5, 46.5, 3.7, 1.15],
+    [4.6, 47.0, 1.4, 1.1],
+    [-4.5, 56.0, 5.1, 1.05],
+    [4.5, 56.5, 2.2, 1.1],
+    [-4.8, 67.0, 0.4, 1.2],
+    [4.8, 67.5, 3.3, 1.15],
+    [-5.8, 74.5, 1.6, 1.1],
+    [5.8, 74.8, 4.8, 1.1],
+    [15.5, 7.8, 2.5, 1.2],
+    [20.5, 10.5, 0.7, 1.3],
+    [25.0, 12.2, 3.9, 1.2],
+  ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.08, z, rotY, scale }));
+
+  // Approach + staircase stone lanterns (all automatically managed by the 8-lamp LightPool)
+  const lanternPlacements: InstanceTransform[] = [
+    { x: -3.4, y: 0, z: 7.2 },
+    { x: 3.4, y: 0, z: 7.2 },
+    { x: -3.4, y: 0, z: 11.4 },
+    { x: 3.4, y: 0, z: 11.4 },
+    // Staircase landings & stone torii foot lanterns
+    { x: -3.0, y: getApproachStairProfileY(40.5), z: 40.5 },
+    { x: 3.0, y: getApproachStairProfileY(40.5), z: 40.5 },
+    { x: -3.0, y: getApproachStairProfileY(60.5), z: 60.5 },
+    { x: 3.0, y: getApproachStairProfileY(60.5), z: 60.5 },
+    { x: -3.4, y: -13.5, z: 75.5 },
+    { x: 3.4, y: -13.5, z: 75.5 },
+  ];
 
   // All assets merged by material and instanced to keep draw calls minimal for open-world scaling
   await Promise.all([
     mountBatched('./assets/models/hakurei_shrine_hall.glb', [{ x: 0, y: 0, z: 0 }]),
     mountBatched('./assets/models/hakurei_torii.glb', [{ x: 0, y: 0, z: 14.0 }]),
-    mountBatched('./assets/models/stone_lantern_sample.glb', [
-      { x: -3.4, y: 0, z: 7.2 },
-      { x: 3.4, y: 0, z: 7.2 },
-      { x: -3.4, y: 0, z: 11.4 },
-      { x: 3.4, y: 0, z: 11.4 },
-    ]),
+    mountBatched('./assets/models/shrine_storehouse.glb', [{ x: -10.5, y: 0, z: -6.2, rotY: 0.18 }]),
+    mountBatched('./assets/models/stone_torii.glb', [{ x: 0, y: -13.5, z: 76.5 }]),
+    mountBatched('./assets/models/stone_lantern_sample.glb', lanternPlacements),
     mountBatched('./assets/models/ema_rack.glb', [{ x: -8.4, y: 0, z: 4.4, rotY: 0 }]),
     mountBatched('./assets/models/omikuji_stand.glb', [{ x: 5.5, y: 0, z: 6.1, rotY: -0.22 }]),
     mountBatched('./assets/models/shrine_bench.glb', [
@@ -301,6 +410,8 @@ async function loadHakureiShrine(): Promise<void> {
     ]),
     mountBatched('./assets/models/hakurei_sakura_tree.glb', sakuraPlacements),
     mountBatched('./assets/models/hakurei_cedar_tree.glb', cedarPlacements),
+    mountBatched('./assets/models/moss_rock.glb', rockPlacements),
+    mountBatched('./assets/models/shrine_bush.glb', bushPlacements),
   ]);
 
   lighting.setTimeOfDay(currentHour);
@@ -383,6 +494,7 @@ function animate(): void {
 
   controls.update();
   lighting.updateLightPool(controls.target);
+  surroundings.update(elapsed, lighting.getNightFactor());
 
   if (bloomEnabled) {
     composer.render();

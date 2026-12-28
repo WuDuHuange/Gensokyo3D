@@ -68,6 +68,10 @@ export class LightingRig {
     return this.anchors.length;
   }
 
+  getNightFactor(): number {
+    return this.nightFactor;
+  }
+
   /** Assigns the fixed PointLight pool to the nearest night anchors around focusPoint. */
   updateLightPool(focusPoint: THREE.Vector3): void {
     const lampIntensity = this.nightFactor * 14.5;

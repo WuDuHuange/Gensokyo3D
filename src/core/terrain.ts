@@ -6,35 +6,77 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Deterministic continuous height field for the Hakurei Shrine highland.
- * Uses a smooth rounded-box flatten mask so the shrine precinct sits flush at y=0.
+ * Analytical profile for the 60m mountain approach staircase (z = 21.5 -> 77.5).
+ * Shared by both the visual stair blocks and future character WalkSurface queries.
+ * - Flight 1: z 22.0 -> 38.5 (drop 0.0 -> -4.5)
+ * - Upper Landing: z 38.5 -> 42.5 (y = -4.5)
+ * - Flight 2: z 42.5 -> 58.5 (drop -4.5 -> -9.0)
+ * - Lower Landing: z 58.5 -> 62.5 (y = -9.0)
+ * - Flight 3: z 62.5 -> 74.5 (drop -9.0 -> -13.5)
+ * - Foot Plaza: z >= 74.5 (y = -13.5)
+ */
+export function getApproachStairProfileY(z: number): number {
+  if (z <= 22.0) return 0.0;
+  if (z < 38.5) return -4.5 * ((z - 22.0) / 16.5);
+  if (z <= 42.5) return -4.5;
+  if (z < 58.5) return -4.5 - 4.5 * ((z - 42.5) / 16.0);
+  if (z <= 62.5) return -9.0;
+  if (z < 74.5) return -9.0 - 4.5 * ((z - 62.5) / 12.0);
+  return -13.5;
+}
+
+/**
+ * Deterministic multi-zone continuous height field for Hakurei Shrine & surroundings (240m x 240m).
  */
 export function getShrineHeight(x: number, z: number): number {
-  // Precinct flat plateau centered around (0, 6.5) covering Hall + Torii + Approach
-  const dx = Math.max(0, Math.abs(x) - 12.5);
-  const dz = Math.max(0, Math.abs(z - 6.5) - 15.5);
-  const distFromPlateau = Math.hypot(dx, dz);
-  const mask = smoothstep(0.0, 14.0, distFromPlateau);
-
-  if (mask <= 0.0001) return 0.0;
-
-  // Rolling eastern hillside behind the shrine (-Z) and gentle slope down toward the village (+Z)
+  // 1. Base natural mountain hillside slope: high in back (-Z), sloping down in front (+Z)
   const hills =
-    Math.sin(x * 0.065) * Math.cos(z * 0.055) * 3.8 +
-    Math.sin(x * 0.14 + 1.1) * Math.sin(z * 0.12 - 0.7) * 1.3;
+    Math.sin(x * 0.052) * Math.cos(z * 0.048) * 3.4 +
+    Math.sin(x * 0.11 + 1.3) * Math.sin(z * 0.10 - 0.6) * 1.25;
 
-  const backMountain = smoothstep(-6.0, -45.0, z) * 11.5;
-  const frontValleyDrop = -smoothstep(24.0, 58.0, z) * 6.5;
+  const backRidge = smoothstep(-8.0, -72.0, z) * 18.0;
+  const frontSlope = -smoothstep(20.0, 74.0, z) * 13.5;
+  let h = hills + backRidge + frontSlope;
 
-  return (hills + backMountain + frontValleyDrop) * mask;
+  // 2. Flatten main Shrine Precinct plateau at y = 0 (covers Hall, Torii, 8 props, Storehouse)
+  const dxP = Math.max(0, Math.abs(x) - 13.2);
+  const dzP = Math.max(0, Math.abs(z - 6.0) - 15.8);
+  const plateauWeight = 1.0 - smoothstep(0.0, 9.5, Math.hypot(dxP, dzP));
+  h = THREE.MathUtils.lerp(h, 0.0, plateauWeight);
+
+  // 3. Carve smooth 60m staircase corridor & foot plaza matching getApproachStairProfileY(z)
+  if (z > 20.0 && z < 96.0) {
+    const stairHalfW = z > 72.0 ? 9.0 : 3.6;
+    const dxS = Math.max(0, Math.abs(x) - stairHalfW);
+    const dzS = z > 84.0 ? z - 84.0 : 0.0;
+    const stairWeight = (1.0 - smoothstep(0.0, 7.5, Math.hypot(dxS, dzS))) * smoothstep(20.0, 22.5, z);
+    const targetStairY = getApproachStairProfileY(z) - 0.06;
+    h = THREE.MathUtils.lerp(h, targetStairY, stairWeight);
+  }
+
+  // 4. Carve West Shrine Pond basin at (-19.5, 2.5), bottom y = -1.45, water surface at y = -0.35
+  const pondDist = Math.hypot(x + 19.5, z - 2.5);
+  const pondWeight = 1.0 - smoothstep(3.2, 8.8, pondDist);
+  if (pondWeight > 0.001) {
+    h = THREE.MathUtils.lerp(h, -1.45, pondWeight);
+  }
+
+  // 5. Raise Northeast Sakura Overlook terrace at (16.5, -15.5), y = +4.2
+  const overlookDist = Math.hypot(x - 16.5, z + 15.5);
+  const overlookWeight = 1.0 - smoothstep(4.2, 10.5, overlookDist);
+  if (overlookWeight > 0.001) {
+    h = THREE.MathUtils.lerp(h, 4.2, overlookWeight);
+  }
+
+  return h;
 }
 
 export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   setStyle: (style: 'anime' | 'pbr') => void;
 } {
-  const size = 150;
-  const segments = 64;
+  const size = 240;
+  const segments = 112;
   const indexedGeo = new THREE.PlaneGeometry(size, size, segments, segments);
   indexedGeo.rotateX(-Math.PI / 2);
 
@@ -45,30 +87,47 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
     pos.setY(i, getShrineHeight(x, z));
   }
 
-  // Convert to non-indexed for crisp stylized flat-shaded vertex-colored facets
   const geo = indexedGeo.toNonIndexed();
   indexedGeo.dispose();
   geo.computeVertexNormals();
 
   const p = geo.attributes.position;
+  const norm = geo.attributes.normal;
   const colors = new Float32Array(p.count * 3);
-  const cGrass = new THREE.Color(0x537a46);
-  const cMoss = new THREE.Color(0x3f6338);
-  const cHill = new THREE.Color(0x64804c);
-  const cValley = new THREE.Color(0x41643f);
+
+  const cGrass = new THREE.Color(0x547c47);
+  const cMoss = new THREE.Color(0x3f6439);
+  const cDirtPath = new THREE.Color(0x9b8662);
+  const cRockCliff = new THREE.Color(0x63676e);
+  const cPondBed = new THREE.Color(0x2d4b4a);
+  const cMountain = new THREE.Color(0x476840);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < p.count; i += 3) {
-    const avgY = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
     const avgX = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
+    const avgY = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
     const avgZ = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    const ny = (norm.getY(i) + norm.getY(i + 1) + norm.getY(i + 2)) / 3;
 
-    if (avgY < -0.5) {
-      tmp.copy(cValley);
-    } else if (avgY > 3.5) {
-      tmp.copy(cHill).lerp(cMoss, Math.min(1, (avgY - 3.5) / 8.0));
+    // Semantic terrain coloring without textures
+    const pondDist = Math.hypot(avgX + 19.5, avgZ - 2.5);
+    // Winding forest beast-path (east side heading southeast)
+    const beastPathZ = 6.0 + Math.sin((avgX - 14.0) * 0.14) * 5.0 + (avgX - 14.0) * 0.45;
+    const onBeastPath = avgX > 12.5 && avgX < 48.0 && Math.abs(avgZ - beastPathZ) < 1.8;
+    // Foot plaza gravel
+    const onFootPlaza = avgZ > 73.0 && avgZ < 85.0 && Math.abs(avgX) < 8.5;
+
+    if (pondDist < 6.4 && avgY < -0.25) {
+      tmp.copy(cPondBed);
+    } else if (ny < 0.78) {
+      // Steep cliff faces turn granite gray
+      tmp.copy(cRockCliff);
+    } else if (onBeastPath || onFootPlaza) {
+      tmp.copy(cDirtPath);
+    } else if (avgY > 5.0) {
+      tmp.copy(cMountain).lerp(cMoss, Math.min(1, (avgY - 5.0) / 10.0));
     } else {
-      const n = (Math.sin(avgX * 0.37 + avgZ * 0.29) + 1) * 0.5;
+      const n = (Math.sin(avgX * 0.31 + avgZ * 0.27) + 1) * 0.5;
       tmp.copy(cGrass).lerp(cMoss, n * 0.35);
     }
 
