@@ -60,6 +60,11 @@ export function getShrineHeight(x: number, z: number): number {
   if (pondWeight > 0.001) {
     h = THREE.MathUtils.lerp(h, -1.45, pondWeight);
   }
+  // 4b. Pond bank ring (per Yan §8.1): raise lip above water (-0.35) so NW rim never floats
+  const bankWeight = smoothstep(4.6, 6.2, pondDist) * (1.0 - smoothstep(8.0, 11.5, pondDist));
+  if (bankWeight > 0.001) {
+    h = THREE.MathUtils.lerp(h, -0.12, bankWeight);
+  }
 
   // 5. Raise Northeast Sakura Overlook terrace at (16.5, -15.5), y = +4.2
   const overlookDist = Math.hypot(x - 16.5, z + 15.5);

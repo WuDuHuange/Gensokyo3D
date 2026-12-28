@@ -381,8 +381,8 @@ async function loadHakureiShrine(): Promise<void> {
     { x: 3.0, y: getApproachStairProfileY(40.5), z: 40.5 },
     { x: -3.0, y: getApproachStairProfileY(60.5), z: 60.5 },
     { x: 3.0, y: getApproachStairProfileY(60.5), z: 60.5 },
-    { x: -3.4, y: -13.5, z: 75.5 },
-    { x: 3.4, y: -13.5, z: 75.5 },
+    { x: -3.4, y: getShrineHeight(-3.4, 75.5), z: 75.5 },
+    { x: 3.4, y: getShrineHeight(3.4, 75.5), z: 75.5 },
   ];
 
   // All assets merged by material and instanced to keep draw calls minimal for open-world scaling
@@ -390,7 +390,7 @@ async function loadHakureiShrine(): Promise<void> {
     mountBatched('./assets/models/hakurei_shrine_hall.glb', [{ x: 0, y: 0, z: 0 }]),
     mountBatched('./assets/models/hakurei_torii.glb', [{ x: 0, y: 0, z: 14.0 }]),
     mountBatched('./assets/models/shrine_storehouse.glb', [{ x: -10.5, y: 0, z: -6.2, rotY: 0.18 }]),
-    mountBatched('./assets/models/stone_torii.glb', [{ x: 0, y: -13.5, z: 76.5 }]),
+    mountBatched('./assets/models/stone_torii.glb', [{ x: 0, y: getShrineHeight(0, 76.5), z: 76.5 }]),
     mountBatched('./assets/models/stone_lantern_sample.glb', lanternPlacements),
     mountBatched('./assets/models/ema_rack.glb', [{ x: -8.4, y: 0, z: 4.4, rotY: 0 }]),
     mountBatched('./assets/models/omikuji_stand.glb', [{ x: 5.5, y: 0, z: 6.1, rotY: -0.22 }]),

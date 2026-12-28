@@ -56,8 +56,23 @@ export const SHRINE_CAMERA_PRESETS: Record<string, CameraPreset> = {
   },
   checkin_sakura: {
     id: 'checkin_sakura',
-    pos: [-14.5, 8.2, -11.0],
-    target: [0, 2.8, 2.5],
+    pos: [22.0, 9.2, -19.5],
+    target: [0, 1.5, 10.0],
+  },
+  checkin_stairs: {
+    id: 'checkin_stairs',
+    pos: [10.5, -8.5, 84.0],
+    target: [0, -2.5, 36.0],
+  },
+  checkin_pond: {
+    id: 'checkin_pond',
+    pos: [-27.5, 3.8, 10.5],
+    target: [-19.5, -0.3, 2.5],
+  },
+  checkin_storehouse: {
+    id: 'checkin_storehouse',
+    pos: [-17.5, 3.2, -1.0],
+    target: [-10.5, 1.8, -6.2],
   },
 };
 
