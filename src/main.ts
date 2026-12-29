@@ -10,11 +10,13 @@ import { buildInstancedPropGroup, type InstanceTransform } from './core/instanci
 import { LightingRig } from './core/lighting';
 import { MaterialRegistry, type RenderStyle } from './core/palette';
 import { createShrineTerrain, getApproachStairProfileY, getShrineHeight } from './core/terrain';
+import { FirstPersonWalker } from './core/walker';
 import {
   loadShrineCopy,
   SHRINE_CAMERA_PRESETS,
   type ShrineCopyData,
 } from './gameplay/shrineInteract';
+import { StageDirector } from './studio/stageDirector';
 import './style.css';
 
 const container = document.getElementById('app')!;
@@ -58,6 +60,8 @@ let bloomEnabled = true;
 const materials = new MaterialRegistry();
 const lighting = new LightingRig(scene, materials);
 const assetLoader = new AssetLoader(materials);
+const walker = new FirstPersonWalker(renderer.domElement);
+const studio = new StageDirector(scene, camera, controls, renderer.domElement);
 
 // 1. Continuous multi-zone highland terrain & surrounding environment
 const terrain = createShrineTerrain(materials.getGradientMap());
@@ -141,6 +145,100 @@ btnBloom.addEventListener('click', () => {
   bloomEnabled = !bloomEnabled;
   btnBloom.textContent = bloomEnabled ? '泛光：开' : '泛光：关';
   btnBloom.classList.toggle('active-toggle', bloomEnabled);
+});
+
+// Walker (T key), Studio Panel, and Clean Screen (H key) controls
+const btnWalk = document.getElementById('btn-walk')!;
+const btnStudioToggle = document.getElementById('btn-studio-toggle')!;
+const btnClean = document.getElementById('btn-clean')!;
+const studioPanel = document.getElementById('studio-panel')!;
+const kfCountEl = document.getElementById('kf-count')!;
+const btnActorPov = document.getElementById('btn-actor-pov')!;
+const btnPlayKf = document.getElementById('btn-play-kf')!;
+const fovSlider = document.getElementById('fov-slider') as HTMLInputElement;
+const fovLabel = document.getElementById('fov-label')!;
+const actorFileInput = document.getElementById('actor-file-input') as HTMLInputElement;
+
+function toggleWalkMode(): void {
+  if (walker.isActive()) {
+    walker.exit();
+    controls.enabled = true;
+    btnWalk.classList.remove('active-toggle');
+    btnWalk.textContent = '🚶 步行 (T)';
+  } else {
+    if (studio.isPovActive()) studio.toggleActorPov();
+    flyTargetPos = null;
+    flyTargetLook = null;
+    controls.enabled = false;
+    walker.enterFromCamera(camera, controls.target);
+    btnWalk.classList.add('active-toggle');
+    btnWalk.textContent = '🦅 退出步行';
+  }
+}
+
+function toggleCleanMode(): void {
+  const isClean = document.body.classList.toggle('clean-mode');
+  studio.setGizmoVisible(!isClean && !studioPanel.classList.contains('hidden'));
+}
+
+btnWalk.addEventListener('click', toggleWalkMode);
+btnClean.addEventListener('click', toggleCleanMode);
+btnStudioToggle.addEventListener('click', () => {
+  const hidden = studioPanel.classList.toggle('hidden');
+  btnStudioToggle.classList.toggle('active-toggle', !hidden);
+  studio.setGizmoVisible(!hidden);
+});
+
+studio.setStateListener(() => {
+  kfCountEl.textContent = String(studio.keyframes.length);
+  btnActorPov.classList.toggle('active-toggle', studio.isPovActive());
+  btnPlayKf.classList.toggle('active-toggle', studio.isPlayingTrack());
+});
+
+document.getElementById('btn-spawn-actor')?.addEventListener('click', () => {
+  studio.spawnTestActor();
+});
+document.getElementById('btn-import-actor')?.addEventListener('click', () => {
+  actorFileInput.click();
+});
+actorFileInput.addEventListener('change', () => {
+  const file = actorFileInput.files?.[0];
+  if (file) void studio.importLocalModel(file);
+  actorFileInput.value = '';
+});
+document.getElementById('btn-gizmo-move')?.addEventListener('click', () => studio.setGizmoMode('translate'));
+document.getElementById('btn-gizmo-rot')?.addEventListener('click', () => studio.setGizmoMode('rotate'));
+btnActorPov.addEventListener('click', () => {
+  if (walker.isActive()) toggleWalkMode();
+  studio.toggleActorPov();
+});
+document.getElementById('btn-add-kf')?.addEventListener('click', () => studio.addKeyframe());
+btnPlayKf.addEventListener('click', () => {
+  if (walker.isActive()) toggleWalkMode();
+  studio.togglePlayTrack();
+});
+document.getElementById('btn-clear-studio')?.addEventListener('click', () => {
+  studio.clearActors();
+  studio.clearKeyframes();
+});
+
+fovSlider.addEventListener('input', () => {
+  const fov = Number(fovSlider.value);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  fovLabel.textContent = `${fov}°`;
+});
+
+// Drag-and-drop local GLB/GLTF onto the viewport
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer?.files?.[0];
+  if (file && /\.(glb|gltf)$/i.test(file.name)) {
+    studioPanel.classList.remove('hidden');
+    btnStudioToggle.classList.add('active-toggle');
+    void studio.importLocalModel(file);
+  }
 });
 
 // Info Card UI
@@ -428,10 +526,19 @@ async function loadHakureiShrine(): Promise<void> {
 
 void loadHakureiShrine();
 
-// WASD camera movement
+// WASD movement + T (1.66m walker) + H (clean film mode)
 const keys = new Set<string>();
 window.addEventListener('keydown', (e) => {
-  keys.add(e.key.toLowerCase());
+  const k = e.key.toLowerCase();
+  if (k === 't' && !e.repeat) {
+    toggleWalkMode();
+    return;
+  }
+  if (k === 'h' && !e.repeat) {
+    toggleCleanMode();
+    return;
+  }
+  keys.add(k);
   flyTargetPos = null;
   flyTargetLook = null;
 });
@@ -459,31 +566,40 @@ function animate(): void {
   const dt = Math.min(clock.getDelta(), 0.1);
   const elapsed = clock.elapsedTime;
 
-  if (flyTargetPos && flyTargetLook) {
-    const alpha = 1 - Math.exp(-4.5 * dt);
-    camera.position.lerp(flyTargetPos, alpha);
-    controls.target.lerp(flyTargetLook, alpha);
-    if (camera.position.distanceTo(flyTargetPos) < 0.08) {
-      flyTargetPos = null;
-      flyTargetLook = null;
+  if (walker.isActive()) {
+    walker.update(dt, keys, camera);
+  } else if (studio.isPovActive() || studio.isPlayingTrack()) {
+    studio.update(dt);
+  } else {
+    studio.update(dt);
+    if (flyTargetPos && flyTargetLook) {
+      const alpha = 1 - Math.exp(-4.5 * dt);
+      camera.position.lerp(flyTargetPos, alpha);
+      controls.target.lerp(flyTargetLook, alpha);
+      if (camera.position.distanceTo(flyTargetPos) < 0.08) {
+        flyTargetPos = null;
+        flyTargetLook = null;
+      }
     }
-  }
 
-  if (keys.size > 0) {
-    camera.getWorldDirection(forward);
-    forward.y = 0;
-    forward.normalize();
-    right.crossVectors(forward, camera.up).normalize();
-    move.set(0, 0, 0);
-    if (keys.has('w')) move.add(forward);
-    if (keys.has('s')) move.sub(forward);
-    if (keys.has('d')) move.add(right);
-    if (keys.has('a')) move.sub(right);
-    if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(10 * dt);
-      camera.position.add(move);
-      controls.target.add(move);
+    if (keys.size > 0) {
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      right.crossVectors(forward, camera.up).normalize();
+      move.set(0, 0, 0);
+      if (keys.has('w')) move.add(forward);
+      if (keys.has('s')) move.sub(forward);
+      if (keys.has('d')) move.add(right);
+      if (keys.has('a')) move.sub(right);
+      if (move.lengthSq() > 0) {
+        move.normalize().multiplyScalar(10 * dt);
+        camera.position.add(move);
+        controls.target.add(move);
+      }
     }
+
+    controls.update();
   }
 
   // Animate falling sakura petals
@@ -501,8 +617,8 @@ function animate(): void {
   }
   pAttr.needsUpdate = true;
 
-  controls.update();
-  lighting.updateLightPool(controls.target);
+  const focusPt = walker.isActive() ? walker.getFocusPoint() : controls.target;
+  lighting.updateLightPool(focusPt);
   surroundings.update(elapsed, lighting.getNightFactor());
 
   if (bloomEnabled) {

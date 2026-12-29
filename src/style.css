@@ -104,6 +104,24 @@ body,
   background: rgba(242, 181, 196, 0.16);
 }
 
+.studio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.studio-panel.hidden,
+body.clean-mode #hud,
+body.clean-mode #perf-hud,
+body.clean-mode #info-card,
+body.clean-mode #notice {
+  display: none !important;
+}
+
 #perf-hud {
   position: fixed;
   top: 16px;

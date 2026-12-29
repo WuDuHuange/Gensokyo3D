@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ProceduralTextureBank, type TextureKind } from './proceduralTextures';
 
 export type RenderStyle = 'anime' | 'pbr';
 
@@ -10,29 +11,32 @@ export interface PaletteSpec {
   emissiveIntensity?: number;
   flatShading?: boolean;
   rimStrength?: number;
+  textureKind?: TextureKind;
+  bumpScale?: number;
 }
 
 /**
  * Global material whitelist shared between Blender asset scripts and Three.js.
- * Supports seamless toggling between Anime Cel-Shaded (Toon + Rim) and PBR styles.
+ * Supports seamless toggling between Anime Cel-Shaded (Toon + Rim) and PBR styles,
+ * enhanced with zero-download procedural micro-textures.
  */
 export const PALETTE_SPECS: Record<string, PaletteSpec> = {
   // Architectural wood & shrine structures
-  MAT_WOOD_DARK: { color: 0x4f392c, roughness: 0.85, rimStrength: 0.14 },
-  MAT_WOOD_WARM: { color: 0x9b6540, roughness: 0.8, rimStrength: 0.18 },
-  MAT_WOOD_AGED: { color: 0x7a6553, roughness: 0.9, rimStrength: 0.12 },
-  MAT_VERMILION: { color: 0xd94130, roughness: 0.55, rimStrength: 0.28 },
-  MAT_PLASTER_WHITE: { color: 0xf4eee2, roughness: 0.92, rimStrength: 0.16 },
+  MAT_WOOD_DARK: { color: 0x4f392c, roughness: 0.85, rimStrength: 0.14, textureKind: 'wood', bumpScale: 0.025 },
+  MAT_WOOD_WARM: { color: 0x9b6540, roughness: 0.8, rimStrength: 0.18, textureKind: 'wood', bumpScale: 0.022 },
+  MAT_WOOD_AGED: { color: 0x7a6553, roughness: 0.9, rimStrength: 0.12, textureKind: 'wood', bumpScale: 0.032 },
+  MAT_VERMILION: { color: 0xd94130, roughness: 0.55, rimStrength: 0.28, textureKind: 'wood', bumpScale: 0.012 },
+  MAT_PLASTER_WHITE: { color: 0xf4eee2, roughness: 0.92, rimStrength: 0.16, textureKind: 'plaster', bumpScale: 0.018 },
 
   // Roofs & tiles
-  MAT_ROOF_THATCH: { color: 0x867255, roughness: 0.95, rimStrength: 0.14 },
-  MAT_ROOF_TILE_DARK: { color: 0x3b424d, roughness: 0.72, rimStrength: 0.24 },
-  MAT_ROOF_COPPER_AGED: { color: 0x528879, roughness: 0.62, metalness: 0.25, rimStrength: 0.22 },
+  MAT_ROOF_THATCH: { color: 0x867255, roughness: 0.95, rimStrength: 0.14, textureKind: 'wood', bumpScale: 0.04 },
+  MAT_ROOF_TILE_DARK: { color: 0x3b424d, roughness: 0.72, rimStrength: 0.24, textureKind: 'tile', bumpScale: 0.035 },
+  MAT_ROOF_COPPER_AGED: { color: 0x528879, roughness: 0.62, metalness: 0.25, rimStrength: 0.22, textureKind: 'plaster', bumpScale: 0.015 },
 
   // Stone & ground
-  MAT_STONE_LIGHT: { color: 0xb2afa5, roughness: 0.9, rimStrength: 0.12 },
-  MAT_STONE_DARK: { color: 0x6f737a, roughness: 0.88, rimStrength: 0.14 },
-  MAT_STONE_MOSS: { color: 0x647d53, roughness: 0.94, rimStrength: 0.16 },
+  MAT_STONE_LIGHT: { color: 0xb2afa5, roughness: 0.9, rimStrength: 0.12, textureKind: 'stone', bumpScale: 0.032 },
+  MAT_STONE_DARK: { color: 0x6f737a, roughness: 0.88, rimStrength: 0.14, textureKind: 'stone', bumpScale: 0.038 },
+  MAT_STONE_MOSS: { color: 0x647d53, roughness: 0.94, rimStrength: 0.16, textureKind: 'stone', bumpScale: 0.042 },
 
   // Metal & accents
   MAT_METAL_IRON: { color: 0x343942, roughness: 0.45, metalness: 0.75, rimStrength: 0.26 },
@@ -74,6 +78,7 @@ function createAnimeGradientMap(): THREE.DataTexture {
 export class MaterialRegistry {
   private style: RenderStyle = 'anime';
   private readonly gradientMap = createAnimeGradientMap();
+  private readonly texBank = new ProceduralTextureBank();
   private readonly toonCache = new Map<string, THREE.MeshToonMaterial>();
   private readonly pbrCache = new Map<string, THREE.MeshStandardMaterial>();
   private readonly rimUniforms = {
@@ -100,10 +105,13 @@ export class MaterialRegistry {
   }
 
   private buildToonMaterial(baseName: string, spec: PaletteSpec): THREE.MeshToonMaterial {
+    const bumpMap = spec.textureKind ? this.texBank.get(spec.textureKind) : null;
     const mat = new THREE.MeshToonMaterial({
       name: baseName,
       color: spec.color,
       gradientMap: this.gradientMap,
+      bumpMap,
+      bumpScale: spec.bumpScale ?? 0.02,
       emissive: spec.emissive ?? 0x000000,
       emissiveIntensity: spec.emissive !== undefined ? this.nightGlowFactor * 2.2 : 0.0,
     });
@@ -134,11 +142,14 @@ export class MaterialRegistry {
   }
 
   private buildPbrMaterial(baseName: string, spec: PaletteSpec): THREE.MeshStandardMaterial {
+    const bumpMap = spec.textureKind ? this.texBank.get(spec.textureKind) : null;
     return new THREE.MeshStandardMaterial({
       name: baseName,
       color: spec.color,
       roughness: spec.roughness,
       metalness: spec.metalness ?? 0.0,
+      bumpMap,
+      bumpScale: spec.bumpScale ?? 0.02,
       emissive: spec.emissive ?? 0x000000,
       emissiveIntensity: spec.emissive !== undefined ? this.nightGlowFactor * 1.9 : 0.0,
       flatShading: spec.flatShading ?? false,

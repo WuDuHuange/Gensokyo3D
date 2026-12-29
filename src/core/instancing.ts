@@ -44,6 +44,28 @@ export function buildInstancedPropGroup(
     } else {
       clean.computeVertexNormals();
     }
+    // Generate lightweight box-projected world UVs so procedural bump textures map cleanly on every GLB
+    const nAttr = clean.getAttribute('normal');
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const ax = Math.abs(nAttr.getX(i));
+      const ay = Math.abs(nAttr.getY(i));
+      const az = Math.abs(nAttr.getZ(i));
+      if (ay >= ax && ay >= az) {
+        uvs[i * 2] = x * 0.65;
+        uvs[i * 2 + 1] = z * 0.65;
+      } else if (ax >= az) {
+        uvs[i * 2] = z * 0.65;
+        uvs[i * 2 + 1] = y * 0.65;
+      } else {
+        uvs[i * 2] = x * 0.65;
+        uvs[i * 2 + 1] = y * 0.65;
+      }
+    }
+    clean.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
     const key = mat.name || mat.uuid;
     let bucket = buckets.get(key);

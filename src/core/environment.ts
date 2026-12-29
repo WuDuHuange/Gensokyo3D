@@ -64,23 +64,67 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
   curbInst.instanceMatrix.needsUpdate = true;
   group.add(stepInst, curbInst);
 
-  // 2. Dry-Stone Retaining Walls (Ishigaki) bracing the front edge of the shrine plateau
-  const wallGeo = new THREE.BoxGeometry(1, 1, 1);
-  const wallPlacements: { pos: [number, number, number]; scale: [number, number, number]; rotY: number }[] = [
-    // Front left & right walls flanking the stair top at z = 21.8
-    { pos: [-8.2, -1.6, 21.8], scale: [11.6, 3.4, 1.4], rotY: 0 },
-    { pos: [8.2, -1.6, 21.8], scale: [11.6, 3.4, 1.4], rotY: 0 },
-    // Wing corners wrapping back along the hillside
-    { pos: [-14.0, -1.5, 18.2], scale: [1.4, 3.2, 8.2], rotY: 0.12 },
-    { pos: [14.0, -1.5, 18.2], scale: [1.4, 3.2, 8.2], rotY: -0.12 },
-  ];
-  const wallInst = new THREE.InstancedMesh(wallGeo, curbMat, wallPlacements.length);
+  // 2. Dry-Stone Masonry Retaining Walls (Ishigaki) built from staggered individual granite blocks
+  const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+  const blockSpecs: { pos: [number, number, number]; scale: [number, number, number]; rotY: number }[] = [];
+
+  const addMasonryWall = (
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    rows: number,
+    topY: number,
+    wallHeight: number,
+    seedBase: number,
+  ) => {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    const rotY = Math.atan2(-dz, dx);
+    const rowH = wallHeight / rows;
+    const nx = -dz / len;
+    const nz = dx / len;
+
+    for (let r = 0; r < rows; r++) {
+      const y = topY - (r + 0.5) * rowH;
+      // Traditional Japanese castle/shrine Ishigaki batter (wider at base)
+      const batter = (r / rows) * 0.42;
+      let cursor = (r % 2) * 0.45;
+      let col = 0;
+      while (cursor < len) {
+        const hash = Math.abs(Math.sin(seedBase + r * 31.7 + col * 17.3));
+        const bw = Math.min(len - cursor, 0.85 + hash * 0.55);
+        if (bw < 0.25) break;
+        const t = (cursor + bw * 0.5) / len;
+        const bx = x0 + dx * t + nx * batter;
+        const bz = z0 + dz * t + nz * batter;
+        const depth = 1.05 + hash * 0.28;
+        blockSpecs.push({
+          pos: [bx, y, bz],
+          scale: [bw - 0.03, rowH - 0.025, depth],
+          rotY: rotY + (hash - 0.5) * 0.04,
+        });
+        cursor += bw;
+        col++;
+      }
+    }
+  };
+
+  // Front left & right Ishigaki walls flanking the staircase top at z = 21.6
+  addMasonryWall(-13.8, 21.6, -2.5, 21.6, 5, 0.06, 3.4, 11);
+  addMasonryWall(2.5, 21.6, 13.8, 21.6, 5, 0.06, 3.4, 23);
+  // Wing walls wrapping back along the hillside shoulders
+  addMasonryWall(-13.8, 13.8, -13.8, 21.6, 4, 0.04, 2.8, 37);
+  addMasonryWall(13.8, 21.6, 13.8, 13.8, 4, 0.04, 2.8, 51);
+
+  const wallInst = new THREE.InstancedMesh(blockGeo, curbMat, blockSpecs.length);
   wallInst.receiveShadow = true;
   wallInst.castShadow = true;
-  wallPlacements.forEach((w, idx) => {
-    dummy.position.set(...w.pos);
-    dummy.scale.set(...w.scale);
-    dummy.rotation.set(0, w.rotY, 0);
+  blockSpecs.forEach((b, idx) => {
+    dummy.position.set(...b.pos);
+    dummy.scale.set(...b.scale);
+    dummy.rotation.set(0, b.rotY, 0);
     dummy.updateMatrix();
     wallInst.setMatrixAt(idx, dummy.matrix);
   });
