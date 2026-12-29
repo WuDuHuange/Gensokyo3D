@@ -229,8 +229,11 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
     return new THREE.Mesh(g, m);
   };
 
-  group.add(buildMountainRing(195, -18, 36, 0x3f5e53, 0.6));
-  group.add(buildMountainRing(275, -24, 58, 0x4b6478, 2.1));
+  const ringInner = buildMountainRing(305, -24, 42, 0x3f5e53, 0.6);
+  ringInner.position.z = 95;
+  const ringOuter = buildMountainRing(410, -32, 68, 0x4b6478, 2.1);
+  ringOuter.position.z = 95;
+  group.add(ringInner, ringOuter);
 
   return {
     group,

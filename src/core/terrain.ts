@@ -73,6 +73,26 @@ export function getShrineHeight(x: number, z: number): number {
     h = THREE.MathUtils.lerp(h, 4.2, overlookWeight);
   }
 
+  // 6. East Forest Road (z = 82 -> 165) gently descending from Foot Plaza (-13.56) to Human Village (-18.0)
+  if (z > 80.0 && z < 168.0) {
+    const roadT = smoothstep(82.0, 165.0, z);
+    const roadTargetY = THREE.MathUtils.lerp(-13.56, -18.0, roadT);
+    const roadMask = (1.0 - smoothstep(4.2, 13.5, Math.abs(x))) * smoothstep(80.0, 84.0, z);
+    if (roadMask > 0.001) {
+      h = THREE.MathUtils.lerp(h, roadTargetY, roadMask);
+    }
+  }
+
+  // 7. Human Village Basin Plateau (x in [-52, 52], z in [165, 255]) flattened cleanly at y = -18.0
+  if (z > 150.0) {
+    const dxV = Math.max(0, Math.abs(x) - 52.0);
+    const dzV = Math.max(0, Math.abs(z - 210.0) - 45.0);
+    const villageWeight = 1.0 - smoothstep(0.0, 14.0, Math.hypot(dxV, dzV));
+    if (villageWeight > 0.001) {
+      h = THREE.MathUtils.lerp(h, -18.0, villageWeight);
+    }
+  }
+
   return h;
 }
 
@@ -80,10 +100,14 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   setStyle: (style: 'anime' | 'pbr') => void;
 } {
-  const size = 240;
-  const segments = 112;
-  const indexedGeo = new THREE.PlaneGeometry(size, size, segments, segments);
+  const widthX = 360;
+  const depthZ = 420;
+  const segX = 128;
+  const segZ = 152;
+  const indexedGeo = new THREE.PlaneGeometry(widthX, depthZ, segX, segZ);
   indexedGeo.rotateX(-Math.PI / 2);
+  // Shift plane center to z = +95 so it spans z in [-115, +305], covering Shrine + East Road + Human Village
+  indexedGeo.translate(0, 0, 95);
 
   const pos = indexedGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -103,6 +127,7 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
   const cGrass = new THREE.Color(0x547c47);
   const cMoss = new THREE.Color(0x3f6439);
   const cDirtPath = new THREE.Color(0x9b8662);
+  const cVillageStone = new THREE.Color(0xa6a39b);
   const cRockCliff = new THREE.Color(0x63676e);
   const cPondBed = new THREE.Color(0x2d4b4a);
   const cMountain = new THREE.Color(0x476840);
@@ -116,18 +141,20 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
 
     // Semantic terrain coloring without textures
     const pondDist = Math.hypot(avgX + 19.5, avgZ - 2.5);
-    // Winding forest beast-path (east side heading southeast)
     const beastPathZ = 6.0 + Math.sin((avgX - 14.0) * 0.14) * 5.0 + (avgX - 14.0) * 0.45;
     const onBeastPath = avgX > 12.5 && avgX < 48.0 && Math.abs(avgZ - beastPathZ) < 1.8;
-    // Foot plaza gravel
     const onFootPlaza = avgZ > 73.0 && avgZ < 85.0 && Math.abs(avgX) < 8.5;
+    const onEastRoad = avgZ >= 84.0 && avgZ < 168.0 && Math.abs(avgX) < 4.5;
+    const onVillageMainStreet = avgZ >= 166.0 && avgZ <= 246.0 && Math.abs(avgX) < 6.2;
+    const onVillagePlaza = Math.hypot(avgX, avgZ - 224.0) < 16.5;
 
     if (pondDist < 6.4 && avgY < -0.25) {
       tmp.copy(cPondBed);
     } else if (ny < 0.78) {
-      // Steep cliff faces turn granite gray
       tmp.copy(cRockCliff);
-    } else if (onBeastPath || onFootPlaza) {
+    } else if (onVillageMainStreet || onVillagePlaza) {
+      tmp.copy(cVillageStone);
+    } else if (onBeastPath || onFootPlaza || onEastRoad) {
       tmp.copy(cDirtPath);
     } else if (avgY > 5.0) {
       tmp.copy(cMountain).lerp(cMoss, Math.min(1, (avgY - 5.0) / 10.0));

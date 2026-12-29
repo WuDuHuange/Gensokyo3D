@@ -11,6 +11,7 @@ import { LightingRig } from './core/lighting';
 import { MaterialRegistry, type RenderStyle } from './core/palette';
 import { createShrineTerrain, getApproachStairProfileY, getShrineHeight } from './core/terrain';
 import { FirstPersonWalker } from './core/walker';
+import { WorldChunkManager } from './core/worldChunks';
 import {
   loadShrineCopy,
   SHRINE_CAMERA_PRESETS,
@@ -35,7 +36,7 @@ const camera = new THREE.PerspectiveCamera(
   48,
   window.innerWidth / window.innerHeight,
   0.1,
-  480,
+  650,
 );
 camera.position.set(14.5, 7.5, 23.0);
 
@@ -62,6 +63,8 @@ const lighting = new LightingRig(scene, materials);
 const assetLoader = new AssetLoader(materials);
 const walker = new FirstPersonWalker(renderer.domElement);
 const studio = new StageDirector(scene, camera, controls, renderer.domElement);
+const chunkManager = new WorldChunkManager(scene, assetLoader, lighting);
+chunkManager.registerChunk('./assets/data/chunks/human_village_east.json', [0, 195], 320);
 
 // 1. Continuous multi-zone highland terrain & surrounding environment
 const terrain = createShrineTerrain(materials.getGradientMap());
@@ -146,6 +149,28 @@ btnBloom.addEventListener('click', () => {
   btnBloom.textContent = bloomEnabled ? '泛光：开' : '泛光：关';
   btnBloom.classList.toggle('active-toggle', bloomEnabled);
 });
+
+// Region quick-teleport controls (seamless open-world travel)
+const btnRegShrine = document.getElementById('btn-region-shrine')!;
+const btnRegRoad = document.getElementById('btn-region-road')!;
+const btnRegVillage = document.getElementById('btn-region-village')!;
+
+function flyToRegion(
+  activeBtn: HTMLElement,
+  pos: [number, number, number],
+  look: [number, number, number],
+): void {
+  if (walker.isActive()) toggleWalkMode();
+  flyTargetPos = new THREE.Vector3(...pos);
+  flyTargetLook = new THREE.Vector3(...look);
+  for (const b of [btnRegShrine, btnRegRoad, btnRegVillage]) {
+    b.classList.toggle('active-toggle', b === activeBtn);
+  }
+}
+
+btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [14.5, 7.5, 23.0], [0, 2.8, 3.0]));
+btnRegRoad.addEventListener('click', () => flyToRegion(btnRegRoad, [11.0, -7.5, 118.0], [0, -16.5, 168.0]));
+btnRegVillage.addEventListener('click', () => flyToRegion(btnRegVillage, [14.0, -9.5, 164.0], [0, -14.5, 212.0]));
 
 // Walker (T key), Studio Panel, and Clean Screen (H key) controls
 const btnWalk = document.getElementById('btn-walk')!;
@@ -618,6 +643,8 @@ function animate(): void {
   pAttr.needsUpdate = true;
 
   const focusPt = walker.isActive() ? walker.getFocusPoint() : controls.target;
+  lighting.skyDome.mesh.position.copy(camera.position);
+  chunkManager.update(focusPt);
   lighting.updateLightPool(focusPt);
   surroundings.update(elapsed, lighting.getNightFactor());
 
