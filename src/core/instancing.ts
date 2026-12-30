@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { LoadedAsset } from './assets';
+import type { LoadedAsset, NamedLightAnchor } from './assets';
 
 export interface InstanceTransform {
   x: number;
@@ -17,9 +17,9 @@ export interface InstanceTransform {
 export function buildInstancedPropGroup(
   asset: LoadedAsset,
   placements: InstanceTransform[],
-): { group: THREE.Group; worldLightAnchors: THREE.Vector3[] } {
+): { group: THREE.Group; worldLightAnchors: NamedLightAnchor[] } {
   const group = new THREE.Group();
-  const worldLightAnchors: THREE.Vector3[] = [];
+  const worldLightAnchors: NamedLightAnchor[] = [];
   if (placements.length === 0) return { group, worldLightAnchors };
 
   asset.root.updateMatrixWorld(true);
@@ -104,8 +104,8 @@ export function buildInstancedPropGroup(
   const tmp = new THREE.Vector3();
   for (const m of matrices) {
     for (const localAnchor of asset.lightAnchors) {
-      tmp.copy(localAnchor).applyMatrix4(m);
-      worldLightAnchors.push(tmp.clone());
+      tmp.copy(localAnchor.position).applyMatrix4(m);
+      worldLightAnchors.push({ name: localAnchor.name, position: tmp.clone() });
     }
   }
 

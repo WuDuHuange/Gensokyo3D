@@ -3,9 +3,11 @@ import type { MaterialRegistry } from './palette';
 import { AnimeSkyDome } from './sky';
 
 interface LampAnchor {
+  name: string;
   position: THREE.Vector3;
   distance: number;
   color: number;
+  priority: number;
 }
 
 const MAX_ACTIVE_POINT_LIGHTS = 8;
@@ -55,8 +57,24 @@ export class LightingRig {
     }
   }
 
-  registerNightLamp(position: THREE.Vector3, distance = 12, color = 0xffb259): void {
-    this.anchors.push({ position: position.clone(), distance, color });
+  registerNightLamp(
+    position: THREE.Vector3,
+    name = 'LIGHT_GENERIC',
+    distance?: number,
+    color = 0xffb259,
+  ): void {
+    const isHighPriority =
+      name.startsWith('LIGHT_ANDON') ||
+      name.startsWith('LIGHT_STALL') ||
+      name.startsWith('LIGHT_IZAKAYA') ||
+      name.startsWith('LIGHT_BELLTOWER');
+    this.anchors.push({
+      name,
+      position: position.clone(),
+      distance: distance ?? (isHighPriority ? 15 : 12),
+      color,
+      priority: isHighPriority ? 2 : 1,
+    });
   }
 
   getActiveLampCount(): number {
@@ -84,11 +102,13 @@ export class LightingRig {
     }
 
     const sorted = this.anchors
-      .map((anchor) => ({
-        anchor,
-        distSq: anchor.position.distanceToSquared(focusPoint),
-      }))
-      .sort((a, b) => a.distSq - b.distSq);
+      .map((anchor) => {
+        const dist = anchor.position.distanceTo(focusPoint);
+        // Priority lamps (street andon, stalls, izakaya, belltower) receive a distance bonus inside 32m
+        const score = dist - (anchor.priority > 1 && dist < 32 ? 9.0 : 0);
+        return { anchor, score };
+      })
+      .sort((a, b) => a.score - b.score);
 
     for (let i = 0; i < this.lightPool.length; i++) {
       const light = this.lightPool[i];

@@ -97,8 +97,8 @@ export class WorldChunkManager {
           });
           const { group, worldLightAnchors } = buildInstancedPropGroup(asset, transforms);
           chunkGroup.add(group);
-          for (const pos of worldLightAnchors) {
-            this.lighting.registerNightLamp(pos);
+          for (const anchor of worldLightAnchors) {
+            this.lighting.registerNightLamp(anchor.position, anchor.name);
           }
         }),
       );

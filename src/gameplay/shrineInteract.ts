@@ -74,6 +74,27 @@ export const SHRINE_CAMERA_PRESETS: Record<string, CameraPreset> = {
     pos: [-17.5, 3.2, -1.0],
     target: [-10.5, 1.8, -6.2],
   },
+  checkin_village_gate: {
+    id: 'checkin_village_gate',
+    pos: [6.2, -13.0, 161.2],
+    target: [0.0, -15.2, 174.5],
+  },
+  checkin_village_street: {
+    id: 'checkin_village_street',
+    pos: [1.4, -15.2, 172.8],
+    target: [0.0, -15.8, 196.0],
+  },
+  // Adopted Yan §8.3 fallback framing (3 deg vertical margin for belltower spire)
+  checkin_village_belltower: {
+    id: 'checkin_village_belltower',
+    pos: [9.6, -10.6, 236.2],
+    target: [0.0, -12.4, 224.0],
+  },
+  checkin_village_well: {
+    id: 'checkin_village_well',
+    pos: [1.9, -15.0, 219.6],
+    target: [6.0, -16.2, 211.8],
+  },
 };
 
 const DEFAULT_COPY: ShrineCopyData = {

@@ -291,9 +291,11 @@ let shrineCopy: ShrineCopyData | null = null;
 const visitedCheckins = new Set<string>();
 const checkinList = document.getElementById('checkin-list')!;
 const checkinCount = document.getElementById('checkin-count')!;
+const checkinTotal = document.getElementById('checkin-total')!;
 
 void loadShrineCopy().then((data) => {
   shrineCopy = data;
+  checkinTotal.textContent = String(data.checkins.length);
   checkinList.innerHTML = '';
   for (const item of data.checkins) {
     const btn = document.createElement('button');
@@ -363,8 +365,8 @@ async function mountBatched(url: string, placements: InstanceTransform[]): Promi
   const asset = await assetLoader.loadGLB(url);
   const { group, worldLightAnchors } = buildInstancedPropGroup(asset, placements);
   scene.add(group);
-  for (const pos of worldLightAnchors) {
-    lighting.registerNightLamp(pos);
+  for (const anchor of worldLightAnchors) {
+    lighting.registerNightLamp(anchor.position, anchor.name);
   }
 }
 

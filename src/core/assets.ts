@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MaterialRegistry } from './palette';
 
+export interface NamedLightAnchor {
+  name: string;
+  position: THREE.Vector3;
+}
+
 export interface LoadedAsset {
   root: THREE.Group;
-  lightAnchors: THREE.Vector3[];
+  lightAnchors: NamedLightAnchor[];
 }
 
 export class AssetLoader {
@@ -18,13 +23,13 @@ export class AssetLoader {
   async loadGLB(url: string): Promise<LoadedAsset> {
     const gltf = await this.loader.loadAsync(url);
     const root = gltf.scene;
-    const lightAnchors: THREE.Vector3[] = [];
+    const lightAnchors: NamedLightAnchor[] = [];
 
     root.traverse((obj) => {
       if (obj.name.startsWith('LIGHT_')) {
         const pos = new THREE.Vector3();
         obj.getWorldPosition(pos);
-        lightAnchors.push(pos);
+        lightAnchors.push({ name: obj.name, position: pos });
       }
 
       if (obj instanceof THREE.Mesh) {
