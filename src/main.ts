@@ -63,7 +63,8 @@ const lighting = new LightingRig(scene, materials);
 const assetLoader = new AssetLoader(materials);
 const walker = new FirstPersonWalker(renderer.domElement);
 const studio = new StageDirector(scene, camera, controls, renderer.domElement);
-const chunkManager = new WorldChunkManager(scene, assetLoader, lighting);
+const labelLayer = document.getElementById('label-layer');
+const chunkManager = new WorldChunkManager(scene, assetLoader, lighting, labelLayer);
 chunkManager.registerChunk('./assets/data/chunks/human_village_east.json', [0, 195], 320);
 
 // 1. Continuous multi-zone highland terrain & surrounding environment
@@ -647,6 +648,7 @@ function animate(): void {
   const focusPt = walker.isActive() ? walker.getFocusPoint() : controls.target;
   lighting.skyDome.mesh.position.copy(camera.position);
   chunkManager.update(focusPt);
+  chunkManager.updateLabels(camera);
   lighting.updateLightPool(focusPt);
   surroundings.update(elapsed, lighting.getNightFactor());
 

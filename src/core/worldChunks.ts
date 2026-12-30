@@ -13,12 +13,24 @@ export interface ChunkPlacementSpec {
   scale?: number;
 }
 
+export interface ChunkLabelSpec {
+  text: string;
+  sub?: string;
+  pos: [number, number, number];
+}
+
 export interface WorldChunkManifest {
   id: string;
   name: string;
   center: [number, number];
   loadRadius: number;
+  labels?: ChunkLabelSpec[];
   batches: Record<string, ChunkPlacementSpec[]>;
+}
+
+interface FloatingLabelItem {
+  worldPos: THREE.Vector3;
+  el: HTMLDivElement;
 }
 
 interface ManagedChunk {
@@ -36,13 +48,19 @@ interface ManagedChunk {
  */
 export class WorldChunkManager {
   private readonly chunks: ManagedChunk[] = [];
+  private readonly labels: FloatingLabelItem[] = [];
   private readonly focus2D = new THREE.Vector2();
+  private readonly projVec = new THREE.Vector3();
+  private readonly labelLayer: HTMLElement | null;
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly assetLoader: AssetLoader,
     private readonly lighting: LightingRig,
-  ) {}
+    labelLayer?: HTMLElement | null,
+  ) {
+    this.labelLayer = labelLayer ?? null;
+  }
 
   registerChunk(url: string, center: [number, number], loadRadius = 240): void {
     this.chunks.push({
@@ -106,9 +124,49 @@ export class WorldChunkManager {
       this.scene.add(chunkGroup);
       chunk.group = chunkGroup;
       chunk.state = 'loaded';
+
+      if (manifest.labels && this.labelLayer) {
+        for (const spec of manifest.labels) {
+          const el = document.createElement('div');
+          el.className = 'shop-label';
+          el.innerHTML = `<span class="shop-label-title">${spec.text}</span>${
+            spec.sub ? `<span class="shop-label-sub">${spec.sub}</span>` : ''
+          }`;
+          this.labelLayer.appendChild(el);
+          this.labels.push({
+            worldPos: new THREE.Vector3(...spec.pos),
+            el,
+          });
+        }
+      }
     } catch (err) {
       chunk.state = 'unloaded';
       console.error(err);
+    }
+  }
+
+  /** Projects 3D shop signboard metadata labels to screen space when camera is within 38m. */
+  updateLabels(camera: THREE.PerspectiveCamera): void {
+    if (this.labels.length === 0) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    for (const item of this.labels) {
+      const dist = camera.position.distanceTo(item.worldPos);
+      if (dist > 38) {
+        item.el.style.opacity = '0';
+        continue;
+      }
+      this.projVec.copy(item.worldPos).project(camera);
+      if (this.projVec.z > 1) {
+        item.el.style.opacity = '0';
+        continue;
+      }
+      const x = (this.projVec.x * 0.5 + 0.5) * w;
+      const y = (-this.projVec.y * 0.5 + 0.5) * h;
+      const fade = THREE.MathUtils.clamp((38 - dist) / 10, 0, 1);
+      item.el.style.transform = `translate(-50%, -100%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      item.el.style.opacity = fade.toFixed(2);
     }
   }
 }

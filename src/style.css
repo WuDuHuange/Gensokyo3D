@@ -118,8 +118,46 @@ body,
 body.clean-mode #hud,
 body.clean-mode #perf-hud,
 body.clean-mode #info-card,
-body.clean-mode #notice {
+body.clean-mode #notice,
+body.clean-mode #label-layer {
   display: none !important;
+}
+
+#label-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+.shop-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(24, 18, 15, 0.78);
+  border: 1px solid rgba(235, 206, 158, 0.45);
+  color: #fff6e5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.shop-label-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.shop-label-sub {
+  font-size: 10px;
+  color: rgba(242, 212, 168, 0.8);
 }
 
 #perf-hud {
