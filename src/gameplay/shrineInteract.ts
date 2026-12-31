@@ -76,24 +76,24 @@ export const SHRINE_CAMERA_PRESETS: Record<string, CameraPreset> = {
   },
   checkin_village_gate: {
     id: 'checkin_village_gate',
-    pos: [6.2, -13.0, 161.2],
-    target: [0.0, -15.2, 174.5],
+    pos: [126.2, -13.0, 361.2],
+    target: [120.0, -15.2, 374.5],
   },
   checkin_village_street: {
     id: 'checkin_village_street',
-    pos: [1.4, -15.2, 172.8],
-    target: [0.0, -15.8, 196.0],
+    pos: [121.4, -15.2, 372.8],
+    target: [120.0, -15.8, 396.0],
   },
   // Adopted Yan §8.3 fallback framing (3 deg vertical margin for belltower spire)
   checkin_village_belltower: {
     id: 'checkin_village_belltower',
-    pos: [9.6, -10.6, 236.2],
-    target: [0.0, -12.4, 224.0],
+    pos: [129.6, -10.6, 436.2],
+    target: [120.0, -12.4, 424.0],
   },
   checkin_village_well: {
     id: 'checkin_village_well',
-    pos: [1.9, -15.0, 219.6],
-    target: [6.0, -16.2, 211.8],
+    pos: [121.9, -15.0, 419.6],
+    target: [126.0, -16.2, 411.8],
   },
 };
 

@@ -10,7 +10,13 @@ import { createShrineSurroundings } from './core/environment';
 import { buildInstancedPropGroup, type InstanceTransform } from './core/instancing';
 import { LightingRig } from './core/lighting';
 import { MaterialRegistry, type RenderStyle } from './core/palette';
-import { createShrineTerrain, getApproachStairProfileY, getShrineHeight } from './core/terrain';
+import {
+  createShrineTerrain,
+  getApproachStairProfileY,
+  getEastRoadCenterX,
+  getShrineHeight,
+  VILLAGE_OFFSET_X,
+} from './core/terrain';
 import { FirstPersonWalker } from './core/walker';
 import { WorldChunkManager } from './core/worldChunks';
 import {
@@ -19,6 +25,7 @@ import {
   type ShrineCopyData,
 } from './gameplay/shrineInteract';
 import { StageDirector } from './studio/stageDirector';
+import { GensokyoMinimap } from './ui/minimap';
 import './style.css';
 
 const container = document.getElementById('app')!;
@@ -37,7 +44,7 @@ const camera = new THREE.PerspectiveCamera(
   48,
   window.innerWidth / window.innerHeight,
   0.1,
-  650,
+  1100,
 );
 camera.position.set(8.2, 5.2, 23.5);
 
@@ -81,7 +88,8 @@ const walker = new FirstPersonWalker(renderer.domElement);
 const studio = new StageDirector(scene, camera, controls, renderer.domElement);
 const labelLayer = document.getElementById('label-layer');
 const chunkManager = new WorldChunkManager(scene, assetLoader, lighting, labelLayer);
-chunkManager.registerChunk('./assets/data/chunks/human_village_east.json', [0, 195], 320);
+chunkManager.registerChunk('./assets/data/chunks/human_village_east.json', [VILLAGE_OFFSET_X, 395], 540);
+const minimap = new GensokyoMinimap(document.getElementById('minimap-canvas') as HTMLCanvasElement);
 
 // 1. Continuous multi-zone highland terrain & surrounding environment
 const terrain = createShrineTerrain(materials.getGradientMap());
@@ -206,8 +214,14 @@ function flyToRegion(
 }
 
 btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [8.2, 5.2, 23.5], [0, 3.0, 2.0]));
-btnRegRoad.addEventListener('click', () => flyToRegion(btnRegRoad, [2.0, -11.5, 92.0], [0, -15.8, 150.0]));
-btnRegVillage.addEventListener('click', () => flyToRegion(btnRegVillage, [2.2, -13.2, 159.5], [0, -15.2, 198.0]));
+btnRegRoad.addEventListener('click', () => {
+  const rx = getEastRoadCenterX(210);
+  const ry = getShrineHeight(rx, 210);
+  flyToRegion(btnRegRoad, [rx - 8, ry + 7.5, 190], [getEastRoadCenterX(255), ry - 1.5, 255]);
+});
+btnRegVillage.addEventListener('click', () =>
+  flyToRegion(btnRegVillage, [VILLAGE_OFFSET_X + 2.2, -13.2, 354.5], [VILLAGE_OFFSET_X, -15.2, 398.0]),
+);
 
 // Walker (T key), Studio Panel, and Clean Screen (H key) controls
 const btnWalk = document.getElementById('btn-walk')!;
@@ -427,7 +441,8 @@ async function loadHakureiShrine(): Promise<void> {
     [-24.2, -1.5, 3.5, 1.15],
   ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.08, z, rotY, scale }));
 
-  const cedarPlacements: InstanceTransform[] = [
+  // Split ancient cedars between realistic Variant A and gnarled forked Variant B + line the 290m curved road
+  const rawCedarCoords: [number, number, number, number][] = [
     [-13.0, 17.5, 0.3, 1.15],
     [13.0, 17.5, 2.1, 1.2],
     [-16.0, 11.0, 1.1, 1.25],
@@ -442,30 +457,48 @@ async function loadHakureiShrine(): Promise<void> {
     [22.5, -6.0, 2.9, 1.22],
     [-13.5, 23.0, 1.4, 1.1],
     [13.8, 22.8, 4.1, 1.12],
-    // Cedar tunnel flanking the 60m mountain staircase all the way down to the stone torii
-    [-6.2, 28.0, 0.6, 1.25],
-    [6.4, 28.5, 2.2, 1.28],
-    [-6.8, 36.0, 1.4, 1.32],
-    [6.6, 36.5, 4.0, 1.30],
-    [-7.0, 45.0, 3.1, 1.35],
-    [7.2, 45.5, 0.9, 1.34],
-    [-6.8, 54.0, 2.5, 1.38],
-    [6.9, 54.5, 5.1, 1.36],
-    [-7.2, 64.0, 1.1, 1.40],
-    [7.4, 64.5, 3.7, 1.38],
-    [-8.5, 73.5, 4.6, 1.30],
-    [8.8, 74.0, 0.4, 1.32],
-    [-13.5, 48.0, 2.0, 1.45],
-    [14.0, 50.0, 4.3, 1.42],
-    [-14.5, 66.0, 0.8, 1.48],
-    [14.8, 68.0, 3.0, 1.45],
-    // Back mountain & pond perimeter framing cedars
+    [-6.8, 28.0, 0.6, 1.22],
+    [6.8, 28.5, 2.2, 1.24],
+    [-7.0, 36.0, 1.4, 1.28],
+    [7.0, 36.5, 4.0, 1.26],
+    [-7.2, 45.0, 3.1, 1.32],
+    [7.4, 45.5, 0.9, 1.30],
+    [-7.0, 54.0, 2.5, 1.34],
+    [7.2, 54.5, 5.1, 1.32],
+    [-7.4, 64.0, 1.1, 1.36],
+    [7.6, 64.5, 3.7, 1.34],
+    [-8.8, 73.5, 4.6, 1.28],
+    [9.0, 74.0, 0.4, 1.30],
+    [-13.5, 48.0, 2.0, 1.42],
+    [14.0, 50.0, 4.3, 1.40],
+    [-14.5, 66.0, 0.8, 1.44],
+    [14.8, 68.0, 3.0, 1.42],
     [-27.5, 6.5, 1.7, 1.35],
     [-26.0, -4.5, 3.9, 1.38],
     [25.5, -12.0, 2.4, 1.42],
-    [-4.0, -24.5, 1.2, 1.50],
-    [5.0, -25.5, 4.7, 1.48],
-  ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.14, z, rotY, scale }));
+    [-4.0, -24.5, 1.2, 1.48],
+    [5.0, -25.5, 4.7, 1.45],
+  ];
+
+  // Add lush curved mountain-road cedars and roadside stone lanterns from z=92 to z=342
+  const roadLanterns: InstanceTransform[] = [];
+  for (let z = 94; z <= 340; z += 22) {
+    const cx = getEastRoadCenterX(z);
+    rawCedarCoords.push([cx - 10.5, z, (z * 0.17) % 6.28, 1.18 + ((z % 3) * 0.1)]);
+    rawCedarCoords.push([cx + 10.8, z + 6, (z * 0.29) % 6.28, 1.22 + ((z % 4) * 0.08)]);
+    if (z % 44 === 6) {
+      roadLanterns.push({ x: cx - 5.2, y: getShrineHeight(cx - 5.2, z), z });
+      roadLanterns.push({ x: cx + 5.2, y: getShrineHeight(cx + 5.2, z), z });
+    }
+  }
+
+  const cedarPlacementsA: InstanceTransform[] = [];
+  const cedarPlacementsB: InstanceTransform[] = [];
+  rawCedarCoords.forEach(([x, z, rotY, scale], idx) => {
+    const item = { x, y: getShrineHeight(x, z) - 0.14, z, rotY, scale };
+    if (idx % 2 === 0) cedarPlacementsA.push(item);
+    else cedarPlacementsB.push(item);
+  });
 
   // Mossy boulders around pond shoreline, cliff bases, overlook, and staircase
   const rockPlacements: InstanceTransform[] = [
@@ -534,6 +567,7 @@ async function loadHakureiShrine(): Promise<void> {
     { x: 3.0, y: getApproachStairProfileY(60.5), z: 60.5 },
     { x: -3.4, y: getShrineHeight(-3.4, 75.5), z: 75.5 },
     { x: 3.4, y: getShrineHeight(3.4, 75.5), z: 75.5 },
+    ...roadLanterns,
   ];
 
   // All assets merged by material and instanced to keep draw calls minimal for open-world scaling
@@ -581,7 +615,8 @@ async function loadHakureiShrine(): Promise<void> {
       { x: 12.5, y: getShrineHeight(12.5, -17.2), z: -17.2, rotY: 1.1689 },
     ]),
     mountBatched('./assets/models/hakurei_sakura_tree.glb', sakuraPlacements),
-    mountBatched('./assets/models/hakurei_cedar_tree.glb', cedarPlacements),
+    mountBatched('./assets/models/hakurei_cedar_tree.glb', cedarPlacementsA),
+    mountBatched('./assets/models/cedar_variant_b.glb', cedarPlacementsB),
     mountBatched('./assets/models/moss_rock.glb', rockPlacements),
     mountBatched('./assets/models/shrine_bush.glb', bushPlacements),
   ]);
@@ -688,6 +723,8 @@ function animate(): void {
   chunkManager.updateLabels(camera);
   lighting.updateLightPool(focusPt);
   surroundings.update(elapsed, lighting.getNightFactor());
+  camera.getWorldDirection(forward);
+  minimap.update(camera.position, forward);
 
   if (bloomEnabled) {
     composer.render();

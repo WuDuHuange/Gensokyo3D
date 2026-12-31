@@ -25,7 +25,7 @@ export class AnimeSkyDome {
       uNightFactor: { value: 0.0 },
     };
 
-    const geo = new THREE.SphereGeometry(520, 28, 18);
+    const geo = new THREE.SphereGeometry(860, 28, 18);
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,

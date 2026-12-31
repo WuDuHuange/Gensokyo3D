@@ -6,14 +6,28 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
+ * Global world offset for Human Village (shifted +120m X, +200m Z from v0.2
+ * so Hakurei Shrine and Human Village sit ~440m apart behind winding hills & forest).
+ */
+export const VILLAGE_OFFSET_X = 120.0;
+export const VILLAGE_OFFSET_Z = 200.0;
+
+/**
+ * Winding S-curve centerline X(z) for the 290m East Forest Mountain Road
+ * connecting Hakurei Foot Plaza (0, 78) to Human Village East Bridge & Gate (120, 368).
+ */
+export function getEastRoadCenterX(z: number): number {
+  if (z <= 78.0) return 0.0;
+  if (z >= 366.0) return VILLAGE_OFFSET_X;
+  const t = (z - 78.0) / (366.0 - 78.0);
+  // Smooth S-curve + natural hillside bend to break direct line-of-sight
+  const base = VILLAGE_OFFSET_X * (t * t * (3 - 2 * t));
+  const bend = Math.sin(t * Math.PI * 2.0) * -28.0 * Math.sin(t * Math.PI);
+  return base + bend;
+}
+
+/**
  * Analytical profile for the 60m mountain approach staircase (z = 21.5 -> 77.5).
- * Shared by both the visual stair blocks and future character WalkSurface queries.
- * - Flight 1: z 22.0 -> 38.5 (drop 0.0 -> -4.5)
- * - Upper Landing: z 38.5 -> 42.5 (y = -4.5)
- * - Flight 2: z 42.5 -> 58.5 (drop -4.5 -> -9.0)
- * - Lower Landing: z 58.5 -> 62.5 (y = -9.0)
- * - Flight 3: z 62.5 -> 74.5 (drop -9.0 -> -13.5)
- * - Foot Plaza: z >= 74.5 (y = -13.5)
  */
 export function getApproachStairProfileY(z: number): number {
   if (z <= 22.0) return 0.0;
@@ -26,26 +40,31 @@ export function getApproachStairProfileY(z: number): number {
 }
 
 /**
- * Deterministic multi-zone continuous height field for Hakurei Shrine & surroundings (240m x 240m).
+ * Deterministic multi-zone continuous height field for Gensokyo (Shrine -> Curved Forest Road -> Canal -> Human Village).
  */
 export function getShrineHeight(x: number, z: number): number {
-  // 1. Base natural mountain hillside slope: high in back (-Z), sloping down in front (+Z)
+  // 1. Base rolling Gensokyo mountain-to-basin topography
   const hills =
-    Math.sin(x * 0.052) * Math.cos(z * 0.048) * 3.4 +
-    Math.sin(x * 0.11 + 1.3) * Math.sin(z * 0.10 - 0.6) * 1.25;
+    Math.sin(x * 0.038) * Math.cos(z * 0.036) * 4.2 +
+    Math.sin(x * 0.095 + 1.3) * Math.sin(z * 0.088 - 0.6) * 1.45;
 
-  const backRidge = smoothstep(-8.0, -72.0, z) * 18.0;
+  const backRidge = smoothstep(-8.0, -78.0, z) * 20.0;
   const frontSlope = -smoothstep(20.0, 74.0, z) * 13.5;
-  let h = hills + backRidge + frontSlope;
+  const midBasinDrop = -smoothstep(95.0, 320.0, z) * 4.5;
+  // Natural sightline-blocking hillock between Shrine and Village around (45, 195)
+  const midHillDist = Math.hypot((x - 42.0) * 0.85, z - 195.0);
+  const midHill = (1.0 - smoothstep(18.0, 75.0, midHillDist)) * 13.5;
 
-  // 2. Flatten main Shrine Precinct plateau at y = 0 (covers Hall, Torii, 8 props, Storehouse)
+  let h = hills + backRidge + frontSlope + midBasinDrop + midHill;
+
+  // 2. Flatten main Shrine Precinct plateau at y = 0
   const dxP = Math.max(0, Math.abs(x) - 13.2);
   const dzP = Math.max(0, Math.abs(z - 6.0) - 15.8);
   const plateauWeight = 1.0 - smoothstep(0.0, 9.5, Math.hypot(dxP, dzP));
   h = THREE.MathUtils.lerp(h, 0.0, plateauWeight);
 
-  // 3. Carve smooth 60m staircase corridor & foot plaza matching getApproachStairProfileY(z)
-  if (z > 20.0 && z < 96.0) {
+  // 3. Carve smooth 60m staircase corridor & foot plaza
+  if (z > 20.0 && z < 92.0) {
     const stairHalfW = z > 72.0 ? 9.0 : 3.6;
     const dxS = Math.max(0, Math.abs(x) - stairHalfW);
     const dzS = z > 84.0 ? z - 84.0 : 0.0;
@@ -54,42 +73,55 @@ export function getShrineHeight(x: number, z: number): number {
     h = THREE.MathUtils.lerp(h, targetStairY, stairWeight);
   }
 
-  // 4. Carve West Shrine Pond basin at (-19.5, 2.5), bottom y = -1.45, water surface at y = -0.35
+  // 4. Carve West Shrine Pond basin at (-19.5, 2.5) + Yan §8.1 bank ring
   const pondDist = Math.hypot(x + 19.5, z - 2.5);
   const pondWeight = 1.0 - smoothstep(3.2, 8.8, pondDist);
   if (pondWeight > 0.001) {
     h = THREE.MathUtils.lerp(h, -1.45, pondWeight);
   }
-  // 4b. Pond bank ring (per Yan §8.1): raise lip above water (-0.35) so NW rim never floats
   const bankWeight = smoothstep(4.6, 6.2, pondDist) * (1.0 - smoothstep(8.0, 11.5, pondDist));
   if (bankWeight > 0.001) {
     h = THREE.MathUtils.lerp(h, -0.12, bankWeight);
   }
 
-  // 5. Raise Northeast Sakura Overlook terrace at (16.5, -15.5), y = +4.2
+  // 5. Northeast Sakura Overlook terrace at (16.5, -15.5), y = +4.2
   const overlookDist = Math.hypot(x - 16.5, z + 15.5);
   const overlookWeight = 1.0 - smoothstep(4.2, 10.5, overlookDist);
   if (overlookWeight > 0.001) {
     h = THREE.MathUtils.lerp(h, 4.2, overlookWeight);
   }
 
-  // 6. East Forest Road (z = 82 -> 165) gently descending from Foot Plaza (-13.56) to Human Village (-18.0)
-  if (z > 80.0 && z < 168.0) {
-    const roadT = smoothstep(82.0, 165.0, z);
+  // 6. Winding 290m East Forest Road (z = 80 -> 366) curving around hills to Human Village
+  if (z > 78.0 && z < 370.0) {
+    const roadX = getEastRoadCenterX(z);
+    const distFromRoad = Math.abs(x - roadX);
+    const roadT = smoothstep(82.0, 355.0, z);
     const roadTargetY = THREE.MathUtils.lerp(-13.56, -18.0, roadT);
-    const roadMask = (1.0 - smoothstep(4.2, 13.5, Math.abs(x))) * smoothstep(80.0, 84.0, z);
+    const roadMask = (1.0 - smoothstep(4.5, 15.0, distFromRoad)) * smoothstep(78.0, 84.0, z);
     if (roadMask > 0.001) {
       h = THREE.MathUtils.lerp(h, roadTargetY, roadMask);
     }
   }
 
-  // 7. Human Village Basin Plateau (x in [-52, 52], z in [165, 255]) flattened cleanly at y = -18.0
-  if (z > 150.0) {
-    const dxV = Math.max(0, Math.abs(x) - 52.0);
-    const dzV = Math.max(0, Math.abs(z - 210.0) - 45.0);
-    const villageWeight = 1.0 - smoothstep(0.0, 14.0, Math.hypot(dxV, dzV));
+  // 7. Human Village Basin Plateau centered at (120, 410), flattened cleanly at y = -18.0
+  if (z > 335.0) {
+    const vx = x - VILLAGE_OFFSET_X;
+    const vz = z - (210.0 + VILLAGE_OFFSET_Z);
+    const dxV = Math.max(0, Math.abs(vx) - 56.0);
+    const dzV = Math.max(0, Math.abs(vz) - 48.0);
+    const villageWeight = 1.0 - smoothstep(0.0, 18.0, Math.hypot(dxV, dzV));
     if (villageWeight > 0.001) {
       h = THREE.MathUtils.lerp(h, -18.0, villageWeight);
+    }
+  }
+
+  // 8. Human Village Moat Canal running east-west at z = 359 (just outside East Gate at z=368)
+  const canalZ = 359.0 + Math.sin((x - VILLAGE_OFFSET_X) * 0.025) * 3.5;
+  const canalDist = Math.abs(z - canalZ);
+  if (canalDist < 8.5 && x > VILLAGE_OFFSET_X - 85 && x < VILLAGE_OFFSET_X + 85) {
+    const canalWeight = 1.0 - smoothstep(3.2, 7.2, canalDist);
+    if (canalWeight > 0.001) {
+      h = THREE.MathUtils.lerp(h, -20.2, canalWeight);
     }
   }
 
@@ -100,14 +132,14 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   setStyle: (style: 'anime' | 'pbr') => void;
 } {
-  const widthX = 360;
-  const depthZ = 420;
-  const segX = 128;
-  const segZ = 152;
+  const widthX = 560;
+  const depthZ = 640;
+  const segX = 160;
+  const segZ = 184;
   const indexedGeo = new THREE.PlaneGeometry(widthX, depthZ, segX, segZ);
   indexedGeo.rotateX(-Math.PI / 2);
-  // Shift plane center to z = +95 so it spans z in [-115, +305], covering Shrine + East Road + Human Village
-  indexedGeo.translate(0, 0, 95);
+  // Center terrain at (60, 0, 200) -> X in [-220, 340], Z in [-120, 520]
+  indexedGeo.translate(60, 0, 200);
 
   const pos = indexedGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -139,18 +171,24 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
     const avgZ = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
     const ny = (norm.getY(i) + norm.getY(i + 1) + norm.getY(i + 2)) / 3;
 
-    // Semantic terrain coloring without textures
     const pondDist = Math.hypot(avgX + 19.5, avgZ - 2.5);
+    const canalZ = 359.0 + Math.sin((avgX - VILLAGE_OFFSET_X) * 0.025) * 3.5;
+    const inCanal = Math.abs(avgZ - canalZ) < 5.0 && avgX > VILLAGE_OFFSET_X - 80 && avgX < VILLAGE_OFFSET_X + 80;
+
     const beastPathZ = 6.0 + Math.sin((avgX - 14.0) * 0.14) * 5.0 + (avgX - 14.0) * 0.45;
     const onBeastPath = avgX > 12.5 && avgX < 48.0 && Math.abs(avgZ - beastPathZ) < 1.8;
     const onFootPlaza = avgZ > 73.0 && avgZ < 85.0 && Math.abs(avgX) < 8.5;
-    const onEastRoad = avgZ >= 84.0 && avgZ < 168.0 && Math.abs(avgX) < 4.5;
-    const eastRoadEdgeBlend =
-      avgZ >= 84.0 && avgZ < 168.0 ? 1.0 - smoothstep(3.2, 6.2, Math.abs(avgX)) : 0.0;
-    const onVillageMainStreet = avgZ >= 166.0 && avgZ <= 246.0 && Math.abs(avgX) < 6.2;
-    const onVillagePlaza = Math.hypot(avgX, avgZ - 224.0) < 16.5;
 
-    if (pondDist < 6.4 && avgY < -0.25) {
+    const roadX = getEastRoadCenterX(avgZ);
+    const eastRoadEdgeBlend =
+      avgZ >= 84.0 && avgZ < 366.0 ? 1.0 - smoothstep(3.2, 6.4, Math.abs(avgX - roadX)) : 0.0;
+
+    const vx = avgX - VILLAGE_OFFSET_X;
+    const vz = avgZ - VILLAGE_OFFSET_Z;
+    const onVillageMainStreet = vz >= 166.0 && vz <= 246.0 && Math.abs(vx) < 6.4;
+    const onVillagePlaza = Math.hypot(vx, vz - 224.0) < 16.5;
+
+    if ((pondDist < 6.4 && avgY < -0.25) || (inCanal && avgY < -18.4)) {
       tmp.copy(cPondBed);
     } else if (ny < 0.78) {
       tmp.copy(cRockCliff);
@@ -158,7 +196,7 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
       tmp.copy(cVillageStone);
     } else if (eastRoadEdgeBlend > 0.01) {
       tmp.copy(cGrass).lerp(cDirtPath, eastRoadEdgeBlend);
-    } else if (onBeastPath || onFootPlaza || onEastRoad) {
+    } else if (onBeastPath || onFootPlaza) {
       tmp.copy(cDirtPath);
     } else if (avgY > 5.0) {
       tmp.copy(cMountain).lerp(cMoss, Math.min(1, (avgY - 5.0) / 10.0));

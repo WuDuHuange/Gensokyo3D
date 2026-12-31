@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getApproachStairProfileY, getShrineHeight } from './terrain';
+import { getApproachStairProfileY, getShrineHeight, VILLAGE_OFFSET_X } from './terrain';
 
 const EYE_HEIGHT = 1.66;
 const WALK_SPEED = 3.2;
@@ -53,13 +53,17 @@ export class FirstPersonWalker {
     if (Math.abs(x) <= 2.2 && z >= 21.5 && z <= 75.0) {
       return getApproachStairProfileY(z);
     }
+    // Walk cleanly across the Village East Gate stone bridge over the moat canal
+    if (Math.abs(x - VILLAGE_OFFSET_X) <= 3.3 && z >= 353.0 && z <= 365.0) {
+      return -17.77;
+    }
     return getShrineHeight(x, z);
   }
 
   enterFromCamera(camera: THREE.PerspectiveCamera, lookTarget: THREE.Vector3): void {
     this.active = true;
-    const x = THREE.MathUtils.clamp(camera.position.x, -150, 150);
-    const z = THREE.MathUtils.clamp(camera.position.z, -95, 285);
+    const x = THREE.MathUtils.clamp(camera.position.x, -180, 300);
+    const z = THREE.MathUtils.clamp(camera.position.z, -100, 480);
     const groundY = this.getGroundY(x, z);
     this.position.set(x, groundY, z);
     const dir = lookTarget.clone().sub(camera.position);
@@ -94,8 +98,8 @@ export class FirstPersonWalker {
     const isMoving = move.lengthSq() > 0;
     if (isMoving) {
       move.normalize().multiplyScalar(speed * dt);
-      this.position.x = THREE.MathUtils.clamp(this.position.x + move.x, -155, 155);
-      this.position.z = THREE.MathUtils.clamp(this.position.z + move.z, -100, 290);
+      this.position.x = THREE.MathUtils.clamp(this.position.x + move.x, -190, 310);
+      this.position.z = THREE.MathUtils.clamp(this.position.z + move.z, -105, 490);
       this.bobPhase += dt * (keys.has('shift') ? 13 : 9);
     }
 

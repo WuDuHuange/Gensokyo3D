@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MaterialRegistry } from './palette';
-import { getApproachStairProfileY } from './terrain';
+import { getApproachStairProfileY, VILLAGE_OFFSET_X } from './terrain';
 
 export interface SurroundingEnvironment {
   group: THREE.Group;
@@ -179,6 +179,34 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
   pondMesh.position.set(-19.5, -0.35, 2.5);
   group.add(pondMesh);
 
+  // 3b. Human Village Moat Canal water ribbon at z ≈ 359 + Stone Entry Bridge leading to East Gate
+  const canalGeo = new THREE.PlaneGeometry(156, 8.6, 24, 1);
+  canalGeo.rotateX(-Math.PI / 2);
+  const cPos = canalGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const lx = cPos.getX(i);
+    cPos.setZ(i, cPos.getZ(i) + Math.sin(lx * 0.025) * 3.5);
+  }
+  canalGeo.computeVertexNormals();
+  const canalMesh = new THREE.Mesh(canalGeo, pondMat);
+  canalMesh.position.set(VILLAGE_OFFSET_X, -18.55, 359.0);
+  group.add(canalMesh);
+
+  // Stone entry bridge spanning the village moat canal right in front of East Gate (120, -18, 359)
+  const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.36, 11.4), stepMat);
+  bridgeDeck.position.set(VILLAGE_OFFSET_X, -17.95, 359.0);
+  bridgeDeck.castShadow = true;
+  bridgeDeck.receiveShadow = true;
+  group.add(bridgeDeck);
+
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 11.4), curbMat);
+    rail.position.set(VILLAGE_OFFSET_X + side * 3.25, -17.42, 359.0);
+    rail.castShadow = true;
+    rail.receiveShadow = true;
+    group.add(rail);
+  }
+
   // 4. Distant Layered Gensokyo Mountain Ring (eliminates square map horizon cutoffs)
   const buildMountainRing = (
     radius: number,
@@ -226,10 +254,10 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
     return new THREE.Mesh(g, m);
   };
 
-  const ringInner = buildMountainRing(305, -24, 42, 0x3f5e53, 0.6);
-  ringInner.position.z = 95;
-  const ringOuter = buildMountainRing(410, -32, 68, 0x4b6478, 2.1);
-  ringOuter.position.z = 95;
+  const ringInner = buildMountainRing(460, -28, 52, 0x3f5e53, 0.6);
+  ringInner.position.set(60, 0, 200);
+  const ringOuter = buildMountainRing(600, -36, 82, 0x4b6478, 2.1);
+  ringOuter.position.set(60, 0, 200);
   group.add(ringInner, ringOuter);
 
   return {
