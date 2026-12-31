@@ -61,8 +61,8 @@ export const SHRINE_CAMERA_PRESETS: Record<string, CameraPreset> = {
   },
   checkin_stairs: {
     id: 'checkin_stairs',
-    pos: [10.5, -8.5, 84.0],
-    target: [0, -2.5, 36.0],
+    pos: [3.8, -10.8, 79.5],
+    target: [0, -3.5, 34.0],
   },
   checkin_pond: {
     id: 'checkin_pond',

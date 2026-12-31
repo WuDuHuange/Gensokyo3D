@@ -12,13 +12,10 @@
     <aside id="hud">
       <h1>幻想乡 3D <span class="badge">网上幻想乡</span></h1>
 
-      <div class="control-row">
-        <div class="section-title">🗺️ 区域无缝传送</div>
-        <div class="control-row compact">
-          <button id="btn-region-shrine" class="active-toggle" type="button">博丽神社</button>
-          <button id="btn-region-road" type="button">东麓大道</button>
-          <button id="btn-region-village" type="button">人间之里</button>
-        </div>
+      <div class="control-row compact">
+        <button id="btn-region-shrine" class="active-toggle" type="button">博丽神社</button>
+        <button id="btn-region-road" type="button">东麓大道</button>
+        <button id="btn-region-village" type="button">人间之里</button>
       </div>
 
       <div class="control-row">
@@ -31,54 +28,52 @@
         <button id="btn-night" type="button">夜景真灯</button>
       </div>
       <div class="control-row compact">
-        <button id="btn-style" class="active-toggle" type="button">渲染：二次元</button>
+        <button id="btn-style" class="active-toggle" type="button">二次元</button>
         <button id="btn-bloom" class="active-toggle" type="button">泛光：开</button>
       </div>
 
       <div class="divider"></div>
 
-      <div class="control-row">
-        <div class="section-title">境内与人里打卡 (<span id="checkin-count">0</span>/<span id="checkin-total">8</span>)</div>
+      <details id="checkin-drawer" class="drawer">
+        <summary>📍 打卡目录 (<span id="checkin-count">0</span>/<span id="checkin-total">12</span>)</summary>
         <div id="checkin-list" class="checkin-grid"></div>
-      </div>
+      </details>
 
       <div class="control-row compact">
-        <button id="btn-omikuji" class="primary-btn" type="button">
-          🪙 投赛钱 · 抽神签
-        </button>
+        <button id="btn-omikuji" class="primary-btn" type="button">🪙 抽神签</button>
         <button id="btn-notice" type="button">📜 告示</button>
       </div>
 
       <div class="control-row compact">
-        <button id="btn-walk" type="button">🚶 步行 (T)</button>
-        <button id="btn-studio-toggle" type="button">🎬 导演台</button>
-        <button id="btn-clean" type="button">📷 净屏 (H)</button>
+        <button id="btn-walk" type="button">🚶 步行</button>
+        <button id="btn-studio-toggle" type="button">🎬 导演</button>
+        <button id="btn-clean" type="button">📷 净屏</button>
       </div>
 
       <div id="studio-panel" class="studio-panel hidden">
-        <div class="section-title">舞台小剧场导演台（支持拖入 .glb）</div>
+        <div class="section-title">舞台导演台（支持拖入 .glb）</div>
         <div class="control-row compact">
-          <button id="btn-spawn-actor" type="button">+ 测试演员</button>
+          <button id="btn-spawn-actor" type="button">+ 演员</button>
           <button id="btn-import-actor" type="button">导入 GLB</button>
           <input id="actor-file-input" type="file" accept=".glb,.gltf" hidden />
         </div>
         <div class="control-row compact">
           <button id="btn-gizmo-move" type="button">移动</button>
           <button id="btn-gizmo-rot" type="button">旋转</button>
-          <button id="btn-actor-pov" type="button">角色 POV</button>
+          <button id="btn-actor-pov" type="button">POV</button>
         </div>
         <div class="control-row">
           <label for="fov-slider">焦段 FOV <span id="fov-label">48°</span></label>
           <input id="fov-slider" type="range" min="24" max="85" step="1" value="48" />
         </div>
         <div class="control-row compact">
-          <button id="btn-add-kf" type="button">+ 机位(<span id="kf-count">0</span>)</button>
+          <button id="btn-add-kf" type="button">+机位(<span id="kf-count">0</span>)</button>
           <button id="btn-play-kf" type="button">▶ 运镜</button>
           <button id="btn-clear-studio" type="button">清空</button>
         </div>
       </div>
 
-      <p class="hint">拖拽环绕 · WASD 移动 · T 键真人步行 · H 键纯净出片</p>
+      <p class="hint">WASD 移动 · T 真人步行 · H 纯净出片</p>
     </aside>
 
     <section id="info-card" class="hidden" aria-live="polite">

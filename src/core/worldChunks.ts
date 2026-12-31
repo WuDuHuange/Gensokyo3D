@@ -145,28 +145,51 @@ export class WorldChunkManager {
     }
   }
 
-  /** Projects 3D shop signboard metadata labels to screen space when camera is within 38m. */
+  /** Projects 3D shop signboard labels within 26m with 2D overlap suppression. */
   updateLabels(camera: THREE.PerspectiveCamera): void {
     if (this.labels.length === 0) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
 
+    const candidates: {
+      item: FloatingLabelItem;
+      dist: number;
+      x: number;
+      y: number;
+    }[] = [];
+
     for (const item of this.labels) {
       const dist = camera.position.distanceTo(item.worldPos);
-      if (dist > 38) {
+      if (dist > 26) {
         item.el.style.opacity = '0';
         continue;
       }
       this.projVec.copy(item.worldPos).project(camera);
-      if (this.projVec.z > 1) {
+      if (this.projVec.z > 1 || Math.abs(this.projVec.x) > 1.05 || Math.abs(this.projVec.y) > 1.05) {
         item.el.style.opacity = '0';
         continue;
       }
-      const x = (this.projVec.x * 0.5 + 0.5) * w;
-      const y = (-this.projVec.y * 0.5 + 0.5) * h;
-      const fade = THREE.MathUtils.clamp((38 - dist) / 10, 0, 1);
-      item.el.style.transform = `translate(-50%, -100%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      item.el.style.opacity = fade.toFixed(2);
+      candidates.push({
+        item,
+        dist,
+        x: (this.projVec.x * 0.5 + 0.5) * w,
+        y: (-this.projVec.y * 0.5 + 0.5) * h,
+      });
+    }
+
+    // Closest labels win screen space; suppress overlapping pills behind them
+    candidates.sort((a, b) => a.dist - b.dist);
+    const placed: { x: number; y: number }[] = [];
+    for (const c of candidates) {
+      const overlaps = placed.some((p) => Math.abs(p.x - c.x) < 92 && Math.abs(p.y - c.y) < 42);
+      if (overlaps) {
+        c.item.el.style.opacity = '0';
+        continue;
+      }
+      placed.push({ x: c.x, y: c.y });
+      const fade = THREE.MathUtils.clamp((26 - c.dist) / 7, 0, 1);
+      c.item.el.style.transform = `translate(-50%, -100%) translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
+      c.item.el.style.opacity = fade.toFixed(2);
     }
   }
 }

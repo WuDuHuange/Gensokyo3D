@@ -145,6 +145,8 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
     const onBeastPath = avgX > 12.5 && avgX < 48.0 && Math.abs(avgZ - beastPathZ) < 1.8;
     const onFootPlaza = avgZ > 73.0 && avgZ < 85.0 && Math.abs(avgX) < 8.5;
     const onEastRoad = avgZ >= 84.0 && avgZ < 168.0 && Math.abs(avgX) < 4.5;
+    const eastRoadEdgeBlend =
+      avgZ >= 84.0 && avgZ < 168.0 ? 1.0 - smoothstep(3.2, 6.2, Math.abs(avgX)) : 0.0;
     const onVillageMainStreet = avgZ >= 166.0 && avgZ <= 246.0 && Math.abs(avgX) < 6.2;
     const onVillagePlaza = Math.hypot(avgX, avgZ - 224.0) < 16.5;
 
@@ -154,6 +156,8 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
       tmp.copy(cRockCliff);
     } else if (onVillageMainStreet || onVillagePlaza) {
       tmp.copy(cVillageStone);
+    } else if (eastRoadEdgeBlend > 0.01) {
+      tmp.copy(cGrass).lerp(cDirtPath, eastRoadEdgeBlend);
     } else if (onBeastPath || onFootPlaza || onEastRoad) {
       tmp.copy(cDirtPath);
     } else if (avgY > 5.0) {

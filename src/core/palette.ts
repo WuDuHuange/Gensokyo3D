@@ -194,8 +194,9 @@ export class MaterialRegistry {
 
   setNightGlowFactor(factor: number): void {
     this.nightGlowFactor = Math.max(0, Math.min(1, factor));
-    const toonIntensity = this.nightGlowFactor * 2.2;
-    const pbrIntensity = this.nightGlowFactor * 1.9;
+    // Tuned below bloom blow-out threshold so lantern lattice & shoji details stay crisp
+    const toonIntensity = this.nightGlowFactor * 1.15;
+    const pbrIntensity = this.nightGlowFactor * 1.15;
 
     for (const [name, mat] of this.toonCache) {
       if (PALETTE_SPECS[name]?.emissive !== undefined) {

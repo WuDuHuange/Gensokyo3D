@@ -131,17 +131,18 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
   wallInst.instanceMatrix.needsUpdate = true;
   group.add(wallInst);
 
-  // 3. Stylized Anime Shrine Pond Water at (-19.5, -0.35, 2.5)
+  // 3. Stylized Anime Shrine Pond Water at (-19.5, -0.35, 2.5) tucked cleanly inside bank ring
   const waterUniforms = {
     uTime: { value: 0 },
     uNightFactor: { value: 0 },
-    uShallowColor: { value: new THREE.Color(0x52b6b8) },
-    uDeepColor: { value: new THREE.Color(0x235f78) },
+    uShallowColor: { value: new THREE.Color(0x4ba5ad) },
+    uDeepColor: { value: new THREE.Color(0x215770) },
   };
-  const pondGeo = new THREE.CircleGeometry(6.4, 32);
+  const pondGeo = new THREE.CircleGeometry(5.95, 40);
   pondGeo.rotateX(-Math.PI / 2);
   const pondMat = new THREE.ShaderMaterial({
     transparent: true,
+    depthWrite: false,
     uniforms: waterUniforms,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -160,21 +161,17 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
       void main() {
         vec2 centered = (vUv - 0.5) * 2.0;
         float r = length(centered);
-        float ripple = sin(r * 18.0 - uTime * 2.0) * 0.5 + 0.5;
-        float wave2 = sin(centered.x * 14.0 + uTime * 1.4) * cos(centered.y * 12.0 - uTime * 1.1);
+        float ripple = sin(r * 16.0 - uTime * 1.8) * 0.5 + 0.5;
+        float wave2 = sin(centered.x * 12.0 + uTime * 1.3) * cos(centered.y * 11.0 - uTime * 1.0);
 
-        vec3 base = mix(uDeepColor, uShallowColor, smoothstep(0.15, 0.92, r));
-        float sparkle = smoothstep(0.78, 0.96, ripple * 0.6 + wave2 * 0.4);
-        base += vec3(0.45, 0.62, 0.68) * sparkle * (1.0 - uNightFactor * 0.55);
+        vec3 base = mix(uDeepColor, uShallowColor, smoothstep(0.15, 0.88, r));
+        float sparkle = smoothstep(0.80, 0.96, ripple * 0.6 + wave2 * 0.4);
+        base += vec3(0.35, 0.52, 0.58) * sparkle * (1.0 - uNightFactor * 0.55);
 
-        // Soft anime shoreline foam ring
-        float foam = smoothstep(0.84, 0.96, r) * 0.42;
-        base = mix(base, vec3(0.88, 0.96, 0.98), foam);
-
-        // Night moonlight tint
-        base *= mix(1.0, 0.42, uNightFactor);
-        float alpha = mix(0.84, 0.68, smoothstep(0.75, 1.0, r));
-        gl_FragColor = vec4(base, alpha);
+        // Soft night moonlight tint & smooth shoreline alpha fade (no harsh white rim seam)
+        base *= mix(1.0, 0.45, uNightFactor);
+        float edgeFade = 1.0 - smoothstep(0.82, 0.99, r);
+        gl_FragColor = vec4(base, 0.82 * edgeFade);
       }
     `,
   });

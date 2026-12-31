@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { AssetLoader } from './core/assets';
@@ -38,21 +39,36 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   650,
 );
-camera.position.set(14.5, 7.5, 23.0);
+camera.position.set(8.2, 5.2, 23.5);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(0, 2.8, 3.0);
+controls.target.set(0, 3.0, 2.0);
 
-// Post-processing chain: RenderPass -> Soft Anime UnrealBloomPass -> OutputPass
+// Capture true 3D scene draw calls & triangles right after RenderPass (before Bloom/OutputPass)
+let sceneDrawCalls = 0;
+let sceneTriangles = 0;
+class StatsCapturePass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+  override render(r: THREE.WebGLRenderer): void {
+    sceneDrawCalls = r.info.render.calls;
+    sceneTriangles = r.info.render.triangles;
+  }
+}
+
+// Post-processing chain: RenderPass -> StatsCapture -> Gentle Anime Bloom -> OutputPass
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new StatsCapturePass());
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.32,
-  0.65,
-  0.86,
+  0.14,
+  0.42,
+  0.96,
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -88,8 +104,25 @@ for (let i = 0; i < 16; i++) {
 flagstoneInst.instanceMatrix.needsUpdate = true;
 scene.add(flagstoneInst);
 
-// 3. Drifting sakura petals particle system
-const petalCount = 240;
+// 3. Soft procedural sakura petal sprite texture (replaces harsh square quads)
+function createPetalTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#ffd5e2';
+  ctx.beginPath();
+  ctx.moveTo(16, 4);
+  ctx.bezierCurveTo(26, 6, 28, 22, 16, 28);
+  ctx.bezierCurveTo(4, 22, 6, 6, 16, 4);
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const petalCount = 220;
 const petalPositions = new Float32Array(petalCount * 3);
 const petalSpeeds = new Float32Array(petalCount);
 for (let i = 0; i < petalCount; i++) {
@@ -101,10 +134,12 @@ for (let i = 0; i < petalCount; i++) {
 const petalGeo = new THREE.BufferGeometry();
 petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
 const petalMat = new THREE.PointsMaterial({
-  color: 0xffd1dc,
-  size: 0.16,
+  map: createPetalTexture(),
+  size: 0.24,
   transparent: true,
-  opacity: 0.88,
+  alphaTest: 0.08,
+  depthWrite: false,
+  opacity: 0.9,
 });
 const petals = new THREE.Points(petalGeo, petalMat);
 scene.add(petals);
@@ -141,7 +176,7 @@ btnStyle.addEventListener('click', () => {
   const nextStyle: RenderStyle = materials.getStyle() === 'anime' ? 'pbr' : 'anime';
   materials.applyStyleToScene(scene, nextStyle);
   terrain.setStyle(nextStyle);
-  btnStyle.textContent = nextStyle === 'anime' ? '渲染：二次元' : '渲染：PBR写实';
+  btnStyle.textContent = nextStyle === 'anime' ? '二次元' : 'PBR写实';
   btnStyle.classList.toggle('active-toggle', nextStyle === 'anime');
 });
 
@@ -162,6 +197,7 @@ function flyToRegion(
   look: [number, number, number],
 ): void {
   if (walker.isActive()) toggleWalkMode();
+  infoCard.classList.add('hidden');
   flyTargetPos = new THREE.Vector3(...pos);
   flyTargetLook = new THREE.Vector3(...look);
   for (const b of [btnRegShrine, btnRegRoad, btnRegVillage]) {
@@ -169,9 +205,9 @@ function flyToRegion(
   }
 }
 
-btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [14.5, 7.5, 23.0], [0, 2.8, 3.0]));
-btnRegRoad.addEventListener('click', () => flyToRegion(btnRegRoad, [11.0, -7.5, 118.0], [0, -16.5, 168.0]));
-btnRegVillage.addEventListener('click', () => flyToRegion(btnRegVillage, [14.0, -9.5, 164.0], [0, -14.5, 212.0]));
+btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [8.2, 5.2, 23.5], [0, 3.0, 2.0]));
+btnRegRoad.addEventListener('click', () => flyToRegion(btnRegRoad, [2.0, -11.5, 92.0], [0, -15.8, 150.0]));
+btnRegVillage.addEventListener('click', () => flyToRegion(btnRegVillage, [2.2, -13.2, 159.5], [0, -15.2, 198.0]));
 
 // Walker (T key), Studio Panel, and Clean Screen (H key) controls
 const btnWalk = document.getElementById('btn-walk')!;
@@ -190,7 +226,7 @@ function toggleWalkMode(): void {
     walker.exit();
     controls.enabled = true;
     btnWalk.classList.remove('active-toggle');
-    btnWalk.textContent = '🚶 步行 (T)';
+    btnWalk.textContent = '🚶 步行';
   } else {
     if (studio.isPovActive()) studio.toggleActorPov();
     flyTargetPos = null;
@@ -198,7 +234,7 @@ function toggleWalkMode(): void {
     controls.enabled = false;
     walker.enterFromCamera(camera, controls.target);
     btnWalk.classList.add('active-toggle');
-    btnWalk.textContent = '🦅 退出步行';
+    btnWalk.textContent = '🦅 退出';
   }
 }
 
@@ -373,14 +409,15 @@ async function mountBatched(url: string, placements: InstanceTransform[]): Promi
 
 async function loadHakureiShrine(): Promise<void> {
   const sakuraPlacements: InstanceTransform[] = [
-    [-9.5, -5.5, 0.4, 1.15],
-    [-12.5, 1.5, 1.8, 1.05],
+    // Moved clear of the backyard storehouse (-10.5, -6.2) to prevent roof clipping
+    [-15.8, -9.2, 0.4, 1.15],
+    [-12.8, 1.8, 1.8, 1.05],
     [9.8, -5.2, 2.5, 1.2],
     [12.8, 2.2, 0.9, 1.0],
-    [-6.2, -9.8, 3.1, 1.25],
+    [-6.2, -10.5, 3.1, 1.25],
     [5.8, -10.2, 1.2, 1.18],
     [0.5, -12.5, 4.0, 1.3],
-    [-14.5, -9.0, 2.2, 1.1],
+    [-14.5, -12.5, 2.2, 1.1],
     [14.2, -8.5, 5.1, 1.12],
     [-8.5, 10.5, 1.5, 0.95],
     [8.8, 10.8, 4.4, 0.98],
@@ -391,8 +428,8 @@ async function loadHakureiShrine(): Promise<void> {
   ].map(([x, z, rotY, scale]) => ({ x, y: getShrineHeight(x, z) - 0.08, z, rotY, scale }));
 
   const cedarPlacements: InstanceTransform[] = [
-    [-10.5, 17.5, 0.3, 1.15],
-    [10.5, 17.5, 2.1, 1.2],
+    [-13.0, 17.5, 0.3, 1.15],
+    [13.0, 17.5, 2.1, 1.2],
     [-16.0, 11.0, 1.1, 1.25],
     [16.2, 11.5, 3.8, 1.18],
     [-25.5, 2.0, 0.7, 1.3],
@@ -656,16 +693,18 @@ function animate(): void {
     composer.render();
   } else {
     renderer.render(scene, camera);
+    sceneDrawCalls = renderer.info.render.calls;
+    sceneTriangles = renderer.info.render.triangles;
   }
 
-  // Update telemetry twice per second
+  // Update real scene telemetry twice per second
   frames++;
   perfAccum += dt;
   if (perfAccum >= 0.5) {
     const fps = Math.round(frames / perfAccum);
     perfFps.textContent = `${fps} FPS`;
-    perfCalls.textContent = `${renderer.info.render.calls} Calls`;
-    perfTris.textContent = `${(renderer.info.render.triangles / 1000).toFixed(1)}k Tris`;
+    perfCalls.textContent = `${sceneDrawCalls} Calls`;
+    perfTris.textContent = `${(sceneTriangles / 1000).toFixed(1)}k Tris`;
     perfLamps.textContent = `${lighting.getActiveLampCount()}/${lighting.getTotalAnchorCount()} Lamps`;
     frames = 0;
     perfAccum = 0;
