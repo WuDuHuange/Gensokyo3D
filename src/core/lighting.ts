@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MaterialRegistry } from './palette';
 import { AnimeSkyDome } from './sky';
+import type { WeatherAtmosphere } from './weather';
 
 interface LampAnchor {
   name: string;
@@ -21,7 +22,16 @@ export class LightingRig {
   private readonly materials: MaterialRegistry;
   private readonly anchors: LampAnchor[] = [];
   private readonly lightPool: THREE.PointLight[] = [];
+  private readonly sunDir = new THREE.Vector3(0.4, 0.7, 0.5).normalize();
   private nightFactor = 0;
+  private lastHour = 16.8;
+  private weatherAtmo: WeatherAtmosphere = {
+    fogDensityScale: 1.0,
+    cloudCoverage: 0.42,
+    sunIntensityScale: 1.0,
+    tintColor: null,
+    tintWeight: 0.0,
+  };
 
   constructor(scene: THREE.Scene, materials: MaterialRegistry) {
     this.scene = scene;
@@ -33,15 +43,16 @@ export class LightingRig {
     this.sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 110;
-    const d = 32;
+    this.sun.shadow.camera.near = 2;
+    this.sun.shadow.camera.far = 220;
+    const d = 52;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.bias = -0.00045;
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     this.hemi = new THREE.HemisphereLight(0xaad0ff, 0x455847, 0.9);
     this.scene.add(this.hemi);
@@ -129,23 +140,43 @@ export class LightingRig {
     }
   }
 
+  setWeatherAtmosphere(atmo: WeatherAtmosphere): void {
+    this.weatherAtmo = atmo;
+    this.setTimeOfDay(this.lastHour);
+  }
+
+  /** Keeps crisp 2048x2048 sun shadows centered on the player across the entire open world. */
+  updateShadowFocus(focusPoint: THREE.Vector3): void {
+    // Snap to 1m grid to prevent shadow swimming/shimmering during camera motion
+    const sx = Math.round(focusPoint.x);
+    const sy = Math.round(focusPoint.y);
+    const sz = Math.round(focusPoint.z);
+    this.sun.target.position.set(sx, sy, sz);
+    this.sun.position.set(
+      sx + this.sunDir.x * 85,
+      sy + this.sunDir.y * 85,
+      sz + this.sunDir.z * 85,
+    );
+    this.sun.target.updateMatrixWorld();
+  }
+
   setTimeOfDay(hour: number): void {
+    this.lastHour = hour;
     const clamped = ((hour % 24) + 24) % 24;
     const sunAngle = ((clamped - 6) / 12) * Math.PI;
     const elevation = Math.sin(sunAngle);
     const azimuth = Math.cos(sunAngle);
 
-    const sunDir = new THREE.Vector3(azimuth, Math.max(elevation, -0.15), 0.48).normalize();
-    this.sun.position.copy(sunDir).multiplyScalar(48);
+    this.sunDir.set(azimuth, Math.max(elevation, 0.12), 0.48).normalize();
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 85);
 
     const dayFactor = THREE.MathUtils.smoothstep(elevation, -0.08, 0.25);
     const duskFactor = Math.max(0, 1 - Math.abs(elevation - 0.06) / 0.24);
     this.nightFactor = 1 - dayFactor;
 
-    // Stylized anime sky palette (warm sunlit zenith, rosy-amber dusk, indigo night)
-    const zenithDay = new THREE.Color(0x3f84e5);
-    const zenithDusk = new THREE.Color(0x52457a);
-    const zenithNight = new THREE.Color(0x0d152a);
+    const zenithDay = new THREE.Color(0x3174db);
+    const zenithDusk = new THREE.Color(0x4b3f75);
+    const zenithNight = new THREE.Color(0x0b1224);
 
     const horizonDay = new THREE.Color(0x9ec6eb);
     const horizonDusk = new THREE.Color(0xe88b68);
@@ -160,23 +191,50 @@ export class LightingRig {
       .lerp(horizonDay, dayFactor)
       .lerp(horizonDusk, duskFactor * 0.82);
 
+    if (this.weatherAtmo.tintColor && this.weatherAtmo.tintWeight > 0) {
+      zenith.lerp(this.weatherAtmo.tintColor, this.weatherAtmo.tintWeight * 0.82);
+      horizon.lerp(this.weatherAtmo.tintColor, this.weatherAtmo.tintWeight);
+    }
+
     const sunCol = new THREE.Color(0xfff5df).lerp(new THREE.Color(0xff8a47), duskFactor * 0.8);
-    const moonDir = new THREE.Vector3(-azimuth, Math.max(-elevation, 0.25), -0.45).normalize();
-    const celestialDir = this.nightFactor > 0.6 ? moonDir : sunDir;
+    if (this.weatherAtmo.tintColor && this.weatherAtmo.tintWeight > 0.5) {
+      sunCol.lerp(this.weatherAtmo.tintColor, 0.45);
+    }
+    const moonDir = new THREE.Vector3(-azimuth, Math.max(-elevation, 0.28), -0.45).normalize();
+    const celestialDir = this.nightFactor > 0.6 ? moonDir : new THREE.Vector3(azimuth, Math.max(elevation, -0.15), 0.48).normalize();
     const celestialColor = this.nightFactor > 0.6 ? new THREE.Color(0xcbdcff) : sunCol;
 
-    this.skyDome.update(zenith, horizon, celestialDir, celestialColor, this.nightFactor);
+    const cloudLit = new THREE.Color(0xffffff)
+      .lerp(new THREE.Color(0xffb48a), duskFactor * 0.85)
+      .lerp(new THREE.Color(0x3a4a6e), this.nightFactor * 0.85);
+    const cloudShadow = new THREE.Color(0x7c9bc4)
+      .lerp(new THREE.Color(0x6d5278), duskFactor * 0.85)
+      .lerp(new THREE.Color(0x162038), this.nightFactor * 0.9);
+    if (this.weatherAtmo.tintColor && this.weatherAtmo.tintWeight > 0) {
+      cloudLit.lerp(this.weatherAtmo.tintColor, this.weatherAtmo.tintWeight * 0.7);
+      cloudShadow.lerp(this.weatherAtmo.tintColor, this.weatherAtmo.tintWeight * 0.85);
+    }
+
+    this.skyDome.update(
+      zenith,
+      horizon,
+      celestialDir,
+      celestialColor,
+      this.nightFactor,
+      this.weatherAtmo.cloudCoverage,
+      cloudLit,
+      cloudShadow,
+    );
 
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(horizon);
-      // Keep distance visibility crisp across 450m–700m open-world spans
-      this.scene.fog.density = 0.00125 + duskFactor * 0.00055 + this.nightFactor * 0.00075;
+      const baseFog = 0.0011 + duskFactor * 0.00045 + this.nightFactor * 0.00065;
+      this.scene.fog.density = baseFog * this.weatherAtmo.fogDensityScale;
     }
 
-    this.sun.intensity = Math.max(0.18, dayFactor * 2.25);
+    this.sun.intensity = Math.max(0.2, dayFactor * 2.25 * this.weatherAtmo.sunIntensityScale);
     this.sun.color.copy(this.nightFactor > 0.65 ? new THREE.Color(0x88a8e6) : sunCol);
 
-    // Cool violet/blue anime shadow fill via HemisphereLight
     const shadowGroundDay = new THREE.Color(0x506954);
     const shadowGroundDusk = new THREE.Color(0x584266);
     const shadowGroundNight = new THREE.Color(0x1b2238);
@@ -185,7 +243,7 @@ export class LightingRig {
       .lerp(shadowGroundDay, dayFactor)
       .lerp(shadowGroundDusk, duskFactor * 0.7);
 
-    this.hemi.intensity = 0.42 + dayFactor * 0.62;
+    this.hemi.intensity = (0.42 + dayFactor * 0.62) * (0.75 + 0.25 * this.weatherAtmo.sunIntensityScale);
     this.hemi.color.copy(horizon);
     this.hemi.groundColor.copy(groundFill);
 

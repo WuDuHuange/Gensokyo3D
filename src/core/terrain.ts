@@ -52,7 +52,7 @@ export function getShrineHeight(x: number, z: number): number {
     Math.sin(x * 0.038) * Math.cos(z * 0.036) * 4.2 +
     Math.sin(x * 0.095 + 1.3) * Math.sin(z * 0.088 - 0.6) * 1.45;
 
-  const backRidge = smoothstep(-8.0, -78.0, z) * 20.0;
+  const backRidge = smoothstep(-8.0, -95.0, z) * 58.0;
   const frontSlope = -smoothstep(20.0, 74.0, z) * 13.5;
   const midBasinDrop = -smoothstep(95.0, 320.0, z) * 4.5;
   // Natural sightline-blocking hillock between Shrine and Village around (45, 195)

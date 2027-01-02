@@ -220,58 +220,96 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
   mistyLakeMesh.position.set(MISTY_LAKE_CENTER_X, -19.2, MISTY_LAKE_CENTER_Z);
   group.add(mistyLakeMesh);
 
-  // 4. Distant Layered Gensokyo Mountain Ring (eliminates square map horizon cutoffs)
-  const buildMountainRing = (
-    radius: number,
+  // 4. Majestic 3D Distant Gensokyo Mountain Range with altitude-banded foliage/autumn/snow vertex colors
+  const buildLayeredMountainRange = (
+    innerRadius: number,
+    outerRadius: number,
     baseY: number,
     maxPeak: number,
-    colorHex: number,
     seedOffset: number,
+    includeYoukaiPeak: boolean,
   ): THREE.Mesh => {
-    const segs = 64;
+    const radialSegs = 72;
+    const rings = 5;
     const positions: number[] = [];
-    for (let i = 0; i < segs; i++) {
-      const a0 = (i / segs) * Math.PI * 2;
-      const a1 = ((i + 1) / segs) * Math.PI * 2;
-      const peakH = (a: number) => {
-        // Prominent Youkai Mountain silhouette to the northwest/west
-        const youkaiBoost = Math.exp(-Math.pow(Math.atan2(Math.sin(a - 2.3), Math.cos(a - 2.3)), 2) * 3.5) * 38.0;
-        const n =
-          Math.abs(Math.sin(a * 3.0 + seedOffset)) * 0.55 +
-          Math.abs(Math.cos(a * 7.0 - seedOffset * 1.7)) * 0.30 +
-          Math.abs(Math.sin(a * 13.0 + seedOffset * 0.5)) * 0.15;
-        return baseY + 14.0 + n * maxPeak + youkaiBoost;
-      };
+    const colors: number[] = [];
 
-      const x0 = Math.cos(a0) * radius;
-      const z0 = Math.sin(a0) * radius;
-      const x1 = Math.cos(a1) * radius;
-      const z1 = Math.sin(a1) * radius;
-      const y0 = peakH(a0);
-      const y1 = peakH(a1);
+    const cFoothill = new THREE.Color(0x3a5d47);
+    const cForest = new THREE.Color(0x314e44);
+    const cAutumn = new THREE.Color(0x8e4a34);
+    const cAlpineRock = new THREE.Color(0x5b6472);
+    const cSnow = new THREE.Color(0xe6eef6);
+    const tmp = new THREE.Color();
 
-      // Facing inward toward origin
-      positions.push(
-        x0, baseY - 22, z0,
-        x0, y0, z0,
-        x1, y1, z1,
-        x0, baseY - 22, z0,
-        x1, y1, z1,
-        x1, baseY - 22, z1,
-      );
+    const samplePeak = (a: number, rFrac: number): number => {
+      // Ridge profile peaks around rFrac = 0.55 and slopes down cleanly on both edges
+      const ridgeEnv = Math.sin(rFrac * Math.PI);
+      const youkaiBoost = includeYoukaiPeak
+        ? Math.exp(-Math.pow(Math.atan2(Math.sin(a + 1.15), Math.cos(a + 1.15)), 2) * 5.2) * 235.0
+        : 0.0;
+      const n =
+        Math.abs(Math.sin(a * 3.0 + seedOffset)) * 0.45 +
+        Math.abs(Math.cos(a * 7.0 - seedOffset * 1.4)) * 0.35 +
+        Math.abs(Math.sin(a * 13.0 + seedOffset * 0.7)) * 0.20;
+      return baseY + ridgeEnv * (22.0 + n * maxPeak + youkaiBoost);
+    };
+
+    const grid: THREE.Vector3[][] = [];
+    for (let r = 0; r <= rings; r++) {
+      const rFrac = r / rings;
+      const rad = THREE.MathUtils.lerp(innerRadius, outerRadius, rFrac);
+      const row: THREE.Vector3[] = [];
+      for (let i = 0; i <= radialSegs; i++) {
+        const a = (i / radialSegs) * Math.PI * 2;
+        const y = samplePeak(a, rFrac);
+        row.push(new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad));
+      }
+      grid.push(row);
     }
+
+    const pushTri = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3) => {
+      positions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+      const avgY = (p0.y + p1.y + p2.y) / 3;
+      if (avgY > 155) {
+        tmp.copy(cSnow);
+      } else if (avgY > 110) {
+        tmp.copy(cAlpineRock).lerp(cSnow, (avgY - 110) / 45);
+      } else if (avgY > 55 && includeYoukaiPeak) {
+        tmp.copy(cForest).lerp(cAutumn, Math.min(1, (avgY - 55) / 45));
+      } else {
+        tmp.copy(cFoothill).lerp(cForest, Math.max(0, Math.min(1, (avgY - baseY) / 60)));
+      }
+      for (let k = 0; k < 3; k++) colors.push(tmp.r, tmp.g, tmp.b);
+    };
+
+    for (let r = 0; r < rings; r++) {
+      for (let i = 0; i < radialSegs; i++) {
+        const a = grid[r][i];
+        const b = grid[r + 1][i];
+        const c = grid[r + 1][i + 1];
+        const d = grid[r][i + 1];
+        pushTri(a, b, c);
+        pushTri(a, c, d);
+      }
+    }
+
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
-    const m = new THREE.MeshBasicMaterial({ color: colorHex, fog: true });
+    const m = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      fog: true,
+    });
     return new THREE.Mesh(g, m);
   };
 
-  const ringInner = buildMountainRing(620, -32, 62, 0x3f5e53, 0.6);
-  ringInner.position.set(200, 0, 290);
-  const ringOuter = buildMountainRing(820, -40, 96, 0x4b6478, 2.1);
-  ringOuter.position.set(200, 0, 290);
-  group.add(ringInner, ringOuter);
+  const innerMountains = buildLayeredMountainRange(540, 820, -34, 85, 0.7, false);
+  innerMountains.position.set(200, 0, 290);
+  const outerYoukaiRange = buildLayeredMountainRange(740, 1080, -40, 125, 2.3, true);
+  outerYoukaiRange.position.set(200, 0, 290);
+  group.add(innerMountains, outerYoukaiRange);
 
   return {
     group,

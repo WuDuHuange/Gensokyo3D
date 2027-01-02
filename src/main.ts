@@ -18,6 +18,7 @@ import {
   VILLAGE_OFFSET_X,
 } from './core/terrain';
 import { FirstPersonWalker } from './core/walker';
+import { WeatherSystem, type WeatherMode } from './core/weather';
 import { WorldChunkManager } from './core/worldChunks';
 import {
   loadShrineCopy,
@@ -46,12 +47,13 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   1650,
 );
-camera.position.set(8.2, 5.2, 23.5);
+// Heroic low-angle camera framing (avoids miniature tilt-shift sandtable feel)
+camera.position.set(6.8, 3.2, 22.8);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(0, 3.0, 2.0);
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.target.set(0, 3.6, 1.5);
 
 // Capture true 3D scene draw calls & triangles right after RenderPass (before Bloom/OutputPass)
 let sceneDrawCalls = 0;
@@ -83,6 +85,7 @@ let bloomEnabled = true;
 
 const materials = new MaterialRegistry();
 const lighting = new LightingRig(scene, materials);
+const weather = new WeatherSystem(scene);
 const assetLoader = new AssetLoader(materials);
 const walker = new FirstPersonWalker(renderer.domElement);
 const studio = new StageDirector(scene, camera, controls, renderer.domElement);
@@ -195,6 +198,24 @@ btnBloom.addEventListener('click', () => {
   btnBloom.classList.toggle('active-toggle', bloomEnabled);
 });
 
+// 5-mode dynamic weather toggles (Clear / Misty / Rain / Snow / Scarlet Mist)
+const weatherButtons: [WeatherMode, HTMLElement][] = [
+  ['clear', document.getElementById('btn-w-clear')!],
+  ['misty', document.getElementById('btn-w-misty')!],
+  ['rain', document.getElementById('btn-w-rain')!],
+  ['snow', document.getElementById('btn-w-snow')!],
+  ['scarlet', document.getElementById('btn-w-scarlet')!],
+];
+for (const [mode, btn] of weatherButtons) {
+  btn.addEventListener('click', () => {
+    weather.setMode(mode);
+    lighting.setWeatherAtmosphere(weather.getAtmosphere());
+    for (const [m, b] of weatherButtons) {
+      b.classList.toggle('active-toggle', m === mode);
+    }
+  });
+}
+
 // Region quick-teleport controls (seamless open-world travel across 3 major regions)
 const btnRegShrine = document.getElementById('btn-region-shrine')!;
 const btnRegVillage = document.getElementById('btn-region-village')!;
@@ -215,15 +236,16 @@ function flyToRegion(
   }
 }
 
-btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [8.2, 5.2, 23.5], [0, 3.0, 2.0]));
+// Low-angle human-scale viewpoints to convey monumental architecture & mountains
+btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [6.8, 3.2, 22.8], [0, 3.6, 1.5]));
 btnRegVillage.addEventListener('click', () =>
-  flyToRegion(btnRegVillage, [VILLAGE_OFFSET_X + 2.2, -13.2, 354.5], [VILLAGE_OFFSET_X, -15.2, 398.0]),
+  flyToRegion(btnRegVillage, [VILLAGE_OFFSET_X + 1.8, -15.2, 355.5], [VILLAGE_OFFSET_X, -14.2, 405.0]),
 );
 btnRegLake.addEventListener('click', () =>
-  flyToRegion(btnRegLake, [242.0, -10.5, 550.0], [435.0, -6.5, 535.0]),
+  flyToRegion(btnRegLake, [246.0, -15.4, 545.5], [448.0, -2.0, 535.0]),
 );
 btnRegSdm.addEventListener('click', () =>
-  flyToRegion(btnRegSdm, [395.0, -9.5, 552.0], [452.0, -5.0, 535.0]),
+  flyToRegion(btnRegSdm, [401.0, -12.6, 543.0], [456.0, 1.5, 535.0]),
 );
 
 // Walker (T key), Studio Panel, and Clean Screen (H key) controls
@@ -722,6 +744,9 @@ function animate(): void {
 
   const focusPt = walker.isActive() ? walker.getFocusPoint() : controls.target;
   lighting.skyDome.mesh.position.copy(camera.position);
+  lighting.skyDome.tick(elapsed);
+  lighting.updateShadowFocus(focusPt);
+  weather.update(dt, elapsed, camera.position);
   chunkManager.update(focusPt);
   chunkManager.updateLabels(camera);
   lighting.updateLightPool(focusPt);
