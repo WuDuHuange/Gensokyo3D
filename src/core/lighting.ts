@@ -68,7 +68,9 @@ export class LightingRig {
       name.startsWith('LIGHT_ANDON') ||
       name.startsWith('LIGHT_STALL') ||
       name.startsWith('LIGHT_IZAKAYA') ||
-      name.startsWith('LIGHT_BELLTOWER');
+      name.startsWith('LIGHT_BELLTOWER') ||
+      name.startsWith('LIGHT_SDM_') ||
+      name.startsWith('LIGHT_PIER');
     this.anchors.push({
       name,
       position: position.clone(),
