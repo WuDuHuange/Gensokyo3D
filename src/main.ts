@@ -44,7 +44,7 @@ const camera = new THREE.PerspectiveCamera(
   48,
   window.innerWidth / window.innerHeight,
   0.1,
-  1100,
+  1650,
 );
 camera.position.set(8.2, 5.2, 23.5);
 
@@ -89,6 +89,7 @@ const studio = new StageDirector(scene, camera, controls, renderer.domElement);
 const labelLayer = document.getElementById('label-layer');
 const chunkManager = new WorldChunkManager(scene, assetLoader, lighting, labelLayer);
 chunkManager.registerChunk('./assets/data/chunks/human_village_east.json', [VILLAGE_OFFSET_X, 395], 540);
+chunkManager.registerChunk('./assets/data/chunks/misty_lake_sdm.json', [375, 538], 560);
 const minimap = new GensokyoMinimap(document.getElementById('minimap-canvas') as HTMLCanvasElement);
 
 // 1. Continuous multi-zone highland terrain & surrounding environment
@@ -194,10 +195,11 @@ btnBloom.addEventListener('click', () => {
   btnBloom.classList.toggle('active-toggle', bloomEnabled);
 });
 
-// Region quick-teleport controls (seamless open-world travel)
+// Region quick-teleport controls (seamless open-world travel across 3 major regions)
 const btnRegShrine = document.getElementById('btn-region-shrine')!;
-const btnRegRoad = document.getElementById('btn-region-road')!;
 const btnRegVillage = document.getElementById('btn-region-village')!;
+const btnRegLake = document.getElementById('btn-region-lake')!;
+const btnRegSdm = document.getElementById('btn-region-sdm')!;
 
 function flyToRegion(
   activeBtn: HTMLElement,
@@ -208,19 +210,20 @@ function flyToRegion(
   infoCard.classList.add('hidden');
   flyTargetPos = new THREE.Vector3(...pos);
   flyTargetLook = new THREE.Vector3(...look);
-  for (const b of [btnRegShrine, btnRegRoad, btnRegVillage]) {
+  for (const b of [btnRegShrine, btnRegVillage, btnRegLake, btnRegSdm]) {
     b.classList.toggle('active-toggle', b === activeBtn);
   }
 }
 
 btnRegShrine.addEventListener('click', () => flyToRegion(btnRegShrine, [8.2, 5.2, 23.5], [0, 3.0, 2.0]));
-btnRegRoad.addEventListener('click', () => {
-  const rx = getEastRoadCenterX(210);
-  const ry = getShrineHeight(rx, 210);
-  flyToRegion(btnRegRoad, [rx - 8, ry + 7.5, 190], [getEastRoadCenterX(255), ry - 1.5, 255]);
-});
 btnRegVillage.addEventListener('click', () =>
   flyToRegion(btnRegVillage, [VILLAGE_OFFSET_X + 2.2, -13.2, 354.5], [VILLAGE_OFFSET_X, -15.2, 398.0]),
+);
+btnRegLake.addEventListener('click', () =>
+  flyToRegion(btnRegLake, [242.0, -10.5, 550.0], [435.0, -6.5, 535.0]),
+);
+btnRegSdm.addEventListener('click', () =>
+  flyToRegion(btnRegSdm, [395.0, -9.5, 552.0], [452.0, -5.0, 535.0]),
 );
 
 // Walker (T key), Studio Panel, and Clean Screen (H key) controls

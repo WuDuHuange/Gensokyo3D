@@ -46,7 +46,8 @@ export class LightingRig {
     this.hemi = new THREE.HemisphereLight(0xaad0ff, 0x455847, 0.9);
     this.scene.add(this.hemi);
 
-    this.scene.fog = new THREE.FogExp2(0xc7dcf2, 0.0068);
+    // Gentle atmospheric haze density so distant mountains & landmarks stay crisp instead of whiteout
+    this.scene.fog = new THREE.FogExp2(0x9ec6eb, 0.0015);
 
     // Pre-allocate fixed PointLight pool so large maps never trigger WebGL shader recompiles
     for (let i = 0; i < MAX_ACTIVE_POINT_LIGHTS; i++) {
@@ -144,9 +145,9 @@ export class LightingRig {
     const zenithDusk = new THREE.Color(0x52457a);
     const zenithNight = new THREE.Color(0x0d152a);
 
-    const horizonDay = new THREE.Color(0xcce7ff);
-    const horizonDusk = new THREE.Color(0xff9266);
-    const horizonNight = new THREE.Color(0x1b294a);
+    const horizonDay = new THREE.Color(0x9ec6eb);
+    const horizonDusk = new THREE.Color(0xe88b68);
+    const horizonNight = new THREE.Color(0x182542);
 
     const zenith = zenithNight
       .clone()
@@ -166,7 +167,8 @@ export class LightingRig {
 
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(horizon);
-      this.scene.fog.density = 0.0052 + duskFactor * 0.002 + this.nightFactor * 0.003;
+      // Keep distance visibility crisp across 450m–700m open-world spans
+      this.scene.fog.density = 0.00125 + duskFactor * 0.00055 + this.nightFactor * 0.00075;
     }
 
     this.sun.intensity = Math.max(0.18, dayFactor * 2.25);

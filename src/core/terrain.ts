@@ -11,6 +11,10 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export const VILLAGE_OFFSET_X = 120.0;
 export const VILLAGE_OFFSET_Z = 200.0;
+export const MISTY_LAKE_CENTER_X = 330.0;
+export const MISTY_LAKE_CENTER_Z = 540.0;
+export const SDM_CENTER_X = 438.0;
+export const SDM_CENTER_Z = 535.0;
 
 /**
  * Winding S-curve centerline X(z) for the 290m East Forest Mountain Road
@@ -125,6 +129,30 @@ export function getShrineHeight(x: number, z: number): number {
     }
   }
 
+  // 9. Misty Lake Basin (large elliptical lake SE of Human Village, water surface at y = -19.2)
+  const lakeNorm = Math.hypot((x - MISTY_LAKE_CENTER_X) / 84.0, (z - MISTY_LAKE_CENTER_Z) / 68.0);
+  if (lakeNorm < 1.35) {
+    // Bank lip around r in [0.95, 1.35] so lake water never floats on low ground
+    const lakeBankW = smoothstep(0.88, 1.05, lakeNorm) * (1.0 - smoothstep(1.12, 1.35, lakeNorm));
+    if (lakeBankW > 0.001) {
+      h = THREE.MathUtils.lerp(h, -17.8, lakeBankW);
+    }
+    const lakeBasinW = 1.0 - smoothstep(0.65, 1.02, lakeNorm);
+    if (lakeBasinW > 0.001) {
+      h = THREE.MathUtils.lerp(h, -23.2, lakeBasinW);
+    }
+  }
+
+  // 10. Scarlet Devil Mansion East-Shore Terrace at (438, 535), flattened at y = -15.5
+  if (x > 385.0 && z > 480.0 && z < 595.0) {
+    const dxSDM = Math.max(0, Math.abs(x - SDM_CENTER_X) - 34.0);
+    const dzSDM = Math.max(0, Math.abs(z - SDM_CENTER_Z) - 30.0);
+    const sdmWeight = 1.0 - smoothstep(0.0, 14.0, Math.hypot(dxSDM, dzSDM));
+    if (sdmWeight > 0.001) {
+      h = THREE.MathUtils.lerp(h, -15.5, sdmWeight);
+    }
+  }
+
   return h;
 }
 
@@ -132,14 +160,14 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   setStyle: (style: 'anime' | 'pbr') => void;
 } {
-  const widthX = 560;
-  const depthZ = 640;
-  const segX = 160;
-  const segZ = 184;
+  const widthX = 760;
+  const depthZ = 820;
+  const segX = 180;
+  const segZ = 196;
   const indexedGeo = new THREE.PlaneGeometry(widthX, depthZ, segX, segZ);
   indexedGeo.rotateX(-Math.PI / 2);
-  // Center terrain at (60, 0, 200) -> X in [-220, 340], Z in [-120, 520]
-  indexedGeo.translate(60, 0, 200);
+  // Center terrain at (200, 0, 290) -> X in [-180, 580], Z in [-120, 700]
+  indexedGeo.translate(200, 0, 290);
 
   const pos = indexedGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -188,11 +216,15 @@ export function createShrineTerrain(gradientMap?: THREE.DataTexture): {
     const onVillageMainStreet = vz >= 166.0 && vz <= 246.0 && Math.abs(vx) < 6.4;
     const onVillagePlaza = Math.hypot(vx, vz - 224.0) < 16.5;
 
-    if ((pondDist < 6.4 && avgY < -0.25) || (inCanal && avgY < -18.4)) {
+    const lakeNorm = Math.hypot((avgX - MISTY_LAKE_CENTER_X) / 84.0, (avgZ - MISTY_LAKE_CENTER_Z) / 68.0);
+    const onSdmCourtyard =
+      Math.abs(avgX - SDM_CENTER_X) < 32.0 && Math.abs(avgZ - SDM_CENTER_Z) < 26.0;
+
+    if ((pondDist < 6.4 && avgY < -0.25) || (inCanal && avgY < -18.4) || (lakeNorm < 1.0 && avgY < -19.0)) {
       tmp.copy(cPondBed);
     } else if (ny < 0.78) {
       tmp.copy(cRockCliff);
-    } else if (onVillageMainStreet || onVillagePlaza) {
+    } else if (onVillageMainStreet || onVillagePlaza || onSdmCourtyard) {
       tmp.copy(cVillageStone);
     } else if (eastRoadEdgeBlend > 0.01) {
       tmp.copy(cGrass).lerp(cDirtPath, eastRoadEdgeBlend);

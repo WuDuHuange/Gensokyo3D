@@ -1,21 +1,27 @@
 import * as THREE from 'three';
-import { getEastRoadCenterX, VILLAGE_OFFSET_X } from '../core/terrain';
+import {
+  getEastRoadCenterX,
+  MISTY_LAKE_CENTER_X,
+  MISTY_LAKE_CENTER_Z,
+  SDM_CENTER_X,
+  SDM_CENTER_Z,
+  VILLAGE_OFFSET_X,
+} from '../core/terrain';
 
 /**
  * Washi-parchment style 2D Cartographic Minimap (inspired by remilya.dev/Gensokyo)
- * showing Hakurei Shrine, the winding 290m East Forest Road, Moat Canal,
- * Human Village grid, compass rose, and live camera/player marker.
+ * showing Hakurei Shrine, Human Village, Misty Lake, Scarlet Devil Mansion, and live player arrow.
  */
 export class GensokyoMinimap {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly w: number;
   private readonly h: number;
 
-  // World bounds mapped onto minimap canvas
-  private readonly minX = -90;
-  private readonly maxX = 230;
+  // World bounds mapped onto minimap canvas covering all 3 major regions
+  private readonly minX = -70;
+  private readonly maxX = 520;
   private readonly minZ = -60;
-  private readonly maxZ = 480;
+  private readonly maxZ = 640;
 
   constructor(canvas: HTMLCanvasElement) {
     this.w = canvas.width;
@@ -91,22 +97,40 @@ export class GensokyoMinimap {
     ctx.fillRect(vX0, vY0, vX1 - vX0, vY1 - vY0);
     ctx.strokeRect(vX0, vY0, vX1 - vX0, vY1 - vY0);
 
+    // Misty Lake elliptical blue basin
+    const [mlX, mlY] = this.toCanvas(MISTY_LAKE_CENTER_X, MISTY_LAKE_CENTER_Z);
+    ctx.fillStyle = 'rgba(75, 165, 173, 0.72)';
+    ctx.strokeStyle = 'rgba(42, 110, 125, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(mlX, mlY, 20, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
     // Landmark pins & labels
     ctx.fillStyle = '#c93b2b';
     ctx.beginPath();
-    ctx.arc(shX, shY, 3.5, 0, Math.PI * 2);
+    ctx.arc(shX, shY, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
     const [btX, btY] = this.toCanvas(VILLAGE_OFFSET_X, 424);
     ctx.fillStyle = '#3b4a5e';
     ctx.beginPath();
-    ctx.arc(btX, btY, 3.5, 0, Math.PI * 2);
+    ctx.arc(btX, btY, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const [sdmX, sdmY] = this.toCanvas(SDM_CENTER_X + 18, SDM_CENTER_Z);
+    ctx.fillStyle = '#9e2020';
+    ctx.beginPath();
+    ctx.arc(sdmX, sdmY, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = 'bold 9.5px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#3a2b22';
-    ctx.fillText('博丽神社', shX + 6, shY + 3);
-    ctx.fillText('人间之里', btX - 44, btY + 13);
+    ctx.fillText('博丽神社', shX + 5, shY + 3);
+    ctx.fillText('人间之里', btX - 24, btY - 8);
+    ctx.fillText('雾之湖', mlX - 15, mlY + 3);
+    ctx.fillText('红魔馆', sdmX - 22, sdmY - 7);
 
     // Compass rose hint
     ctx.font = 'bold 9px monospace';

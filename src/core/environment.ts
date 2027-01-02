@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { MaterialRegistry } from './palette';
-import { getApproachStairProfileY, VILLAGE_OFFSET_X } from './terrain';
+import {
+  getApproachStairProfileY,
+  MISTY_LAKE_CENTER_X,
+  MISTY_LAKE_CENTER_Z,
+  VILLAGE_OFFSET_X,
+} from './terrain';
 
 export interface SurroundingEnvironment {
   group: THREE.Group;
@@ -207,6 +212,14 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
     group.add(rail);
   }
 
+  // 3c. Vast Elliptical Misty Lake Water Surface at (330, -19.2, 540)
+  const mistyLakeGeo = new THREE.CircleGeometry(1.0, 64);
+  mistyLakeGeo.rotateX(-Math.PI / 2);
+  mistyLakeGeo.scale(84.0, 1.0, 68.0);
+  const mistyLakeMesh = new THREE.Mesh(mistyLakeGeo, pondMat);
+  mistyLakeMesh.position.set(MISTY_LAKE_CENTER_X, -19.2, MISTY_LAKE_CENTER_Z);
+  group.add(mistyLakeMesh);
+
   // 4. Distant Layered Gensokyo Mountain Ring (eliminates square map horizon cutoffs)
   const buildMountainRing = (
     radius: number,
@@ -254,10 +267,10 @@ export function createShrineSurroundings(materials: MaterialRegistry): Surroundi
     return new THREE.Mesh(g, m);
   };
 
-  const ringInner = buildMountainRing(460, -28, 52, 0x3f5e53, 0.6);
-  ringInner.position.set(60, 0, 200);
-  const ringOuter = buildMountainRing(600, -36, 82, 0x4b6478, 2.1);
-  ringOuter.position.set(60, 0, 200);
+  const ringInner = buildMountainRing(620, -32, 62, 0x3f5e53, 0.6);
+  ringInner.position.set(200, 0, 290);
+  const ringOuter = buildMountainRing(820, -40, 96, 0x4b6478, 2.1);
+  ringOuter.position.set(200, 0, 290);
   group.add(ringInner, ringOuter);
 
   return {

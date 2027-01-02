@@ -62,8 +62,8 @@ export class FirstPersonWalker {
 
   enterFromCamera(camera: THREE.PerspectiveCamera, lookTarget: THREE.Vector3): void {
     this.active = true;
-    const x = THREE.MathUtils.clamp(camera.position.x, -180, 300);
-    const z = THREE.MathUtils.clamp(camera.position.z, -100, 480);
+    const x = THREE.MathUtils.clamp(camera.position.x, -160, 540);
+    const z = THREE.MathUtils.clamp(camera.position.z, -100, 660);
     const groundY = this.getGroundY(x, z);
     this.position.set(x, groundY, z);
     const dir = lookTarget.clone().sub(camera.position);
@@ -98,8 +98,8 @@ export class FirstPersonWalker {
     const isMoving = move.lengthSq() > 0;
     if (isMoving) {
       move.normalize().multiplyScalar(speed * dt);
-      this.position.x = THREE.MathUtils.clamp(this.position.x + move.x, -190, 310);
-      this.position.z = THREE.MathUtils.clamp(this.position.z + move.z, -105, 490);
+      this.position.x = THREE.MathUtils.clamp(this.position.x + move.x, -170, 550);
+      this.position.z = THREE.MathUtils.clamp(this.position.z + move.z, -105, 670);
       this.bobPhase += dt * (keys.has('shift') ? 13 : 9);
     }
 

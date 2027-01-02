@@ -95,6 +95,26 @@ export const SHRINE_CAMERA_PRESETS: Record<string, CameraPreset> = {
     pos: [121.9, -15.0, 419.6],
     target: [126.0, -16.2, 411.8],
   },
+  checkin_misty_lake: {
+    id: 'checkin_misty_lake',
+    pos: [242.0, -12.0, 548.0],
+    target: [435.0, -6.0, 535.0],
+  },
+  checkin_sdm_gate: {
+    id: 'checkin_sdm_gate',
+    pos: [396.0, -11.5, 544.0],
+    target: [428.0, -10.5, 535.0],
+  },
+  checkin_sdm_courtyard: {
+    id: 'checkin_sdm_courtyard',
+    pos: [418.0, -11.5, 548.0],
+    target: [452.0, -8.0, 535.0],
+  },
+  checkin_sdm_clocktower: {
+    id: 'checkin_sdm_clocktower',
+    pos: [416.0, -10.5, 535.0],
+    target: [456.0, 6.0, 535.0],
+  },
 };
 
 const DEFAULT_COPY: ShrineCopyData = {
